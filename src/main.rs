@@ -132,44 +132,65 @@ fn webview(
     builder.build(window)
 }
 
-fn run(mut diagnostics: Diagnostics) -> Result<(), String> {
+fn startup_report(diagnostics: &mut Diagnostics, error: Failure) -> String {
+    let report = diagnostics.report("Starting application", &error, ReportContext::FatalStartup);
+    format!(
+        "{}\nThe application needs to close.\n\n{report}",
+        error.message
+    )
+}
+
+fn create_desktop(
+    events: &EventLoop<Message>,
+    mut diagnostics: Diagnostics,
+) -> Result<Desktop<desktop::Native>, String> {
     let rust_rover = diagnostics.under_rust_rover();
-    let mut failure = |error: Failure| {
-        let report =
-            diagnostics.report("Starting application", &error, ReportContext::FatalStartup);
-        format!(
-            "{}\nThe application needs to close.\n\n{report}",
-            error.message
-        )
-    };
+    let mut failure = |error| startup_report(&mut diagnostics, error);
     let dictionary = dictionary::Dictionary::load().map_err(|err| {
         failure(Failure::new(format!(
             "Could not read the embedded word lists. ({})",
             err.kind()
         )))
     })?;
-    let events = tao::event_loop::EventLoopBuilder::with_user_event().build();
-    let window = window(&events).map_err(&mut failure)?;
+    let window = window(events).map_err(&mut failure)?;
     let view = webview(&window, events.create_proxy(), rust_rover)
         .map_err(|_| failure(Failure::new("Could not start the system WebView.")))?;
-    let mut desktop = Desktop::new(dictionary, view, events.create_proxy(), diagnostics);
     window.set_visible(true);
-    events.run(move |event, _, flow| {
-        *flow = ControlFlow::Wait;
-        let close = match event {
-            Event::WindowEvent {
-                event: WindowEvent::CloseRequested,
-                ..
-            } => desktop.close(),
-            Event::UserEvent(message) => desktop.handle(message, &window),
-            Event::LoopDestroyed => {
-                window.set_visible(false);
-                false
-            }
-            _ => false,
-        };
-        if close {
-            *flow = ControlFlow::Exit;
+    let platform = desktop::Native {
+        view,
+        window,
+        proxy: events.create_proxy(),
+        clipboard: None,
+    };
+    Ok(Desktop::new(
+        dictionary.into(),
+        platform,
+        storage::settings_path(),
+        diagnostics,
+    ))
+}
+
+fn dispatch(desktop: &mut Desktop<desktop::Native>, event: Event<Message>, flow: &mut ControlFlow) {
+    *flow = ControlFlow::Wait;
+    let close = match event {
+        Event::WindowEvent {
+            event: WindowEvent::CloseRequested,
+            ..
+        } => desktop.close(),
+        Event::UserEvent(message) => desktop.handle(message),
+        Event::LoopDestroyed => {
+            desktop.platform.window.set_visible(false);
+            false
         }
-    })
+        _ => false,
+    };
+    if close {
+        *flow = ControlFlow::Exit;
+    }
+}
+
+fn run(diagnostics: Diagnostics) -> Result<(), String> {
+    let events = tao::event_loop::EventLoopBuilder::with_user_event().build();
+    let mut desktop = create_desktop(&events, diagnostics)?;
+    events.run(move |event, _, flow| dispatch(&mut desktop, event, flow))
 }

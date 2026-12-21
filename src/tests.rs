@@ -239,3 +239,82 @@ fn wayland_titlebar_accepts_button_clicks() {
         );
     }
 }
+
+#[test]
+fn checker_distinguishes_case_word_and_syllable_errors() {
+    let options = Options {
+        length: Limits(10, 20),
+        ..Default::default()
+    };
+    let generator = Generator::new(&options, &DICTIONARY).unwrap();
+    for (candidate, error) in [
+        (
+            "12appletiger!",
+            "Uppercase count is outside the selected range.",
+        ),
+        ("12APPLETIGER!", "Too few lowercase letters."),
+        ("12Appletiger!", "Word count is outside the selected range."),
+        (
+            "12QqqqqBaba!",
+            "A word does not match the selected word style.",
+        ),
+    ] {
+        assert_eq!(generator.check(candidate), Err(error));
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires a private Xvfb display and clipboard"]
+fn native_window_and_webview() {
+    use crate::{
+        desktop::{Message, Platform},
+        diagnostics::Diagnostics,
+        dispatch,
+    };
+    use tao::{event::Event, event_loop::ControlFlow, platform::unix::EventLoopBuilderExtUnix};
+    assert_eq!(
+        std::env::var("STINGRAY_PRIVATE_DISPLAY").as_deref(),
+        Ok("1"),
+        "Use the coverage script to isolate the clipboard and settings"
+    );
+    use tao::platform::run_return::EventLoopExtRunReturn;
+    let mut events = tao::event_loop::EventLoopBuilder::with_user_event()
+        .with_any_thread(true)
+        .build();
+    let mut app = crate::create_desktop(&events, Diagnostics::for_test()).unwrap();
+    let mut ready = false;
+    let mut exited = false;
+    events.run_return(|event, _, flow| {
+        let opening = matches!(event, Event::UserEvent(Message::Ready));
+        let closing = matches!(event, Event::UserEvent(Message::Exit));
+        dispatch(&mut app, event, flow);
+        if opening {
+            ready = true;
+            assert_eq!(*flow, ControlFlow::Wait);
+            assert!(app.platform.window.is_visible());
+            assert!(app.platform.copy("clipboard sample"));
+            assert_eq!(
+                app.platform.clipboard.as_mut().unwrap().get_text().unwrap(),
+                "clipboard sample"
+            );
+            app.platform.post_message()(Message::Exit);
+        }
+        if closing {
+            exited = *flow == ControlFlow::Exit;
+        }
+    });
+    assert!(ready && exited);
+    assert!(crate::storage::settings_path().unwrap().is_file());
+}
+
+#[test]
+fn startup_dialog_explains_shutdown_before_the_diagnostic_report() {
+    let mut log = crate::diagnostics::Diagnostics::for_test();
+    let report = crate::startup_report(&mut log, crate::Failure::new("Window unavailable"));
+    assert!(report.starts_with(
+        "Window unavailable\nThe application needs to close.\n\n## Application Information"
+    ));
+    assert!(report.contains("Current Operation: Starting application"));
+    assert!(report.contains("Fatal Error: true"));
+}

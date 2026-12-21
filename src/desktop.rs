@@ -49,46 +49,97 @@ pub(crate) enum Target {
     Latest,
 }
 
-pub(crate) struct Desktop {
+pub(crate) trait Platform {
+    fn send(&mut self, data: Value) -> bool;
+    fn set_theme(&mut self, theme: WindowTheme);
+    fn copy(&mut self, text: &str) -> bool;
+    fn report_path(&self) -> Option<PathBuf>;
+    fn open(&mut self, path: &std::path::Path) -> io::Result<()>;
+    fn post_message(&mut self) -> impl FnOnce(Message) + Send + 'static;
+}
+
+pub(crate) struct Native {
+    pub view: WebView,
+    pub window: Window,
+    pub proxy: EventLoopProxy<Message>,
+    pub clipboard: Option<Clipboard>,
+}
+
+impl Platform for Native {
+    fn send(&mut self, data: Value) -> bool {
+        self.view
+            .evaluate_script(&format!("receive({data})"))
+            .is_ok()
+    }
+
+    fn set_theme(&mut self, theme: WindowTheme) {
+        self.window.set_theme(Some(theme));
+    }
+
+    fn copy(&mut self, text: &str) -> bool {
+        if self.clipboard.is_none() {
+            self.clipboard = Clipboard::new().ok();
+        }
+        self.clipboard
+            .as_mut()
+            .is_some_and(|clipboard| clipboard.set_text(text).is_ok())
+    }
+
+    fn report_path(&self) -> Option<PathBuf> {
+        rfd::FileDialog::new()
+            .set_title("Save Error Report")
+            .set_file_name("Stingray-Error.md")
+            .add_filter("Markdown", &["md"])
+            .save_file()
+    }
+
+    fn open(&mut self, path: &std::path::Path) -> io::Result<()> {
+        open::that(path)
+    }
+
+    fn post_message(&mut self) -> impl FnOnce(Message) + Send + 'static {
+        let proxy = self.proxy.clone();
+        move |message| {
+            // The window may have closed during generation.
+            let _ = proxy.send_event(message);
+        }
+    }
+}
+
+pub(crate) struct Desktop<P> {
     dictionary: Arc<Dictionary>,
-    view: WebView,
-    proxy: EventLoopProxy<Message>,
+    pub platform: P,
+    settings_path: Option<PathBuf>,
     log: Diagnostics,
     preferences: Preferences,
     current: Options,
     output: String,
-    clipboard: Option<Clipboard>,
     closing: bool,
     busy: bool,
 }
 
-impl Desktop {
+impl<P: Platform> Desktop<P> {
     pub fn new(
-        dictionary: Dictionary,
-        view: WebView,
-        proxy: EventLoopProxy<Message>,
+        dictionary: Arc<Dictionary>,
+        platform: P,
+        settings_path: Option<PathBuf>,
         log: Diagnostics,
     ) -> Self {
         Self {
-            dictionary: Arc::new(dictionary),
-            view,
-            proxy,
+            dictionary,
+            platform,
+            settings_path,
             log,
             preferences: Preferences::default(),
             current: Options::default(),
             output: String::new(),
-            clipboard: None,
             closing: false,
             busy: false,
         }
     }
 
     fn send(&mut self, data: Value) {
-        if self
-            .view
-            .evaluate_script(&format!("receive({data})"))
-            .is_err()
-        {
+        if !self.platform.send(data) {
             self.log.record("Updating window failed");
         }
     }
@@ -104,13 +155,17 @@ impl Desktop {
         self.send(json!({"report":report,"operation":operation}));
     }
 
-    fn path() -> io::Result<PathBuf> {
-        storage::settings_path().ok_or(io::ErrorKind::NotFound.into())
+    fn path(&self) -> io::Result<&std::path::Path> {
+        self.settings_path
+            .as_deref()
+            .ok_or(io::ErrorKind::NotFound.into())
     }
 
     fn ready(&mut self) {
         self.log.record("Loading preferences");
-        let result = Self::path().and_then(|path| Preferences::load(&path, &self.dictionary));
+        let result = self
+            .path()
+            .and_then(|path| Preferences::load(path, &self.dictionary));
         let error = result
             .as_ref()
             .err()
@@ -133,7 +188,7 @@ impl Desktop {
         if Generator::new(&self.current, &self.dictionary).is_ok() {
             self.preferences.options = self.current.clone();
         }
-        if let Err(error) = Self::path().and_then(|path| self.preferences.save(&path)) {
+        if let Err(error) = self.path().and_then(|path| self.preferences.save(path)) {
             self.closing = true;
             self.failure("Saving preferences", Failure::new(error.kind().to_string()));
             return false;
@@ -142,7 +197,7 @@ impl Desktop {
         true
     }
 
-    pub fn handle(&mut self, message: Message, window: &Window) -> bool {
+    pub fn handle(&mut self, message: Message) -> bool {
         use Message::*;
         let update_theme = matches!(message, Ready | Theme(_));
         match message {
@@ -191,7 +246,7 @@ impl Desktop {
             } else {
                 WindowTheme::Light
             };
-            window.set_theme(Some(theme));
+            self.platform.set_theme(theme);
         }
         false
     }
@@ -211,7 +266,7 @@ impl Desktop {
         self.busy = true;
         let options = self.current.clone();
         let dictionary = Arc::clone(&self.dictionary);
-        let proxy = self.proxy.clone();
+        let post = self.platform.post_message();
         let worker = thread::Builder::new().spawn(move || {
             let output = catch_failure("Password generation panicked", || {
                 Generator::new(&options, &dictionary)
@@ -219,8 +274,7 @@ impl Desktop {
                     .map(|generator| generator.generate())
             })
             .flatten();
-            // The window may have closed during generation.
-            let _ = proxy.send_event(Message::Generated(output));
+            post(Message::Generated(output));
         });
         if let Err(error) = worker {
             self.finish(Err(Failure::new(format!(
@@ -258,13 +312,7 @@ impl Desktop {
     fn copy(&mut self, report: Option<String>) {
         self.log.record("Copy to clipboard");
         let text = report.as_deref().unwrap_or(&self.output);
-        if self.clipboard.is_none() {
-            self.clipboard = Clipboard::new().ok();
-        }
-        let copied = self
-            .clipboard
-            .as_mut()
-            .is_some_and(|clipboard| clipboard.set_text(text).is_ok());
+        let copied = self.platform.copy(text);
         match (report.is_some(), copied) {
             (true, true) => self.send(json!({"notice":"Report copied."})),
             (true, false) => self.send(json!({"notice":"Copy Error Report failed."})),
@@ -277,11 +325,7 @@ impl Desktop {
     }
 
     fn save_report(&mut self, report: &str) {
-        let dialog = rfd::FileDialog::new()
-            .set_title("Save Error Report")
-            .set_file_name("Stingray-Error.md")
-            .add_filter("Markdown", &["md"]);
-        if let Some(path) = dialog.save_file() {
+        if let Some(path) = self.platform.report_path() {
             if fs::write(path, report).is_ok() {
                 self.send(json!({"notice":"Report saved."}));
             } else {
@@ -293,20 +337,17 @@ impl Desktop {
 
     fn open(&mut self, target: Target) {
         self.log.record("Opening external link or logs");
-        let result = match target {
-            Target::Website => open::that(REPOSITORY),
-            Target::Help => open::that(format!("{REPOSITORY}#stingray-generate-password")),
-            Target::License => open::that(format!("{REPOSITORY}/blob/main/LICENSE")),
-            Target::Issues => open::that(format!("{REPOSITORY}/issues/new/choose")),
-            Target::Logs => storage::log_dir()
-                .ok_or(io::ErrorKind::NotFound.into())
-                .and_then(open::that),
-            Target::Latest => self
-                .log
-                .current_log()
-                .ok_or(io::ErrorKind::NotFound.into())
-                .and_then(open::that),
+        let path = match target {
+            Target::Website => Some(PathBuf::from(REPOSITORY)),
+            Target::Help => Some(format!("{REPOSITORY}#stingray-generate-password").into()),
+            Target::License => Some(format!("{REPOSITORY}/blob/main/LICENSE").into()),
+            Target::Issues => Some(format!("{REPOSITORY}/issues/new/choose").into()),
+            Target::Logs => storage::log_dir(),
+            Target::Latest => self.log.current_log().map(PathBuf::from),
         };
+        let result = path
+            .ok_or(io::ErrorKind::NotFound.into())
+            .and_then(|path| self.platform.open(&path));
         if let Err(error) = result {
             self.failure(
                 "Opening external link or logs",
@@ -321,35 +362,5 @@ fn test_error() -> Failure {
     catch_failure("This is a test", || panic!("This is a test")).unwrap_err()
 }
 
-#[test]
-fn test_dialog_reports_the_panic_site_and_stack() {
-    let error = test_error();
-    let source = include_str!("desktop.rs")
-        .lines()
-        .nth(error.line as usize - 1)
-        .unwrap();
-    assert!(source[error.column as usize - 1..].starts_with("panic!("));
-    assert_eq!(error.file, file!());
-    let report = Diagnostics::for_test().report(
-        "Test Error Dialog",
-        &error,
-        ReportContext::Desktop(&Preferences::default()),
-    );
-    assert!(report.contains("Failure: This is a test"));
-    assert!(report.contains(&format!(
-        "Source File: {}\nLine Number: {}\nColumn Number: {}",
-        file!(),
-        error.line,
-        error.column
-    )));
-    let stack = report
-        .split_once("## Stack Trace\n~~~text\n")
-        .unwrap()
-        .1
-        .split_once("~~~")
-        .unwrap()
-        .0;
-    assert!(stack.contains("0:"), "{stack}");
-    #[cfg(all(target_os = "linux", not(debug_assertions)))]
-    assert!(stack.contains("desktop.rs:"), "{stack}");
-}
+#[cfg(test)]
+mod tests;

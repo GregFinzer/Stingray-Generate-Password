@@ -47,6 +47,26 @@ cargo test --workspace
 cargo test --workspace --release
 ```
 
+## Unit test coverage
+
+On Ubuntu, install the Linux build dependencies above, then run
+
+```sh
+sudo apt-get install python3 xvfb xauth
+rustup component add llvm-tools-preview
+python3 scripts/coverage.py
+```
+
+The script runs the Rust unit tests and a native window test under Xvfb
+with a private clipboard and temporary settings. It measures Linux line
+coverage for Rust code in `src/`, excluding `tests.rs` files. The Wayland
+title bar test requires a Wayland session and runs separately.
+
+Open `target/coverage/html/index.html` for line-by-line results or import
+`target/coverage/lcov.info` into a coverage viewer. GitHub Actions runs the
+same script on pushes and pull requests, uploads both reports, and fails
+the check if line coverage falls below 90%.
+
 ## Release packages
 
 For all six builds, select **Actions → Build releases → Run workflow** on
