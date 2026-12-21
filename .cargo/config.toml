@@ -1,0 +1,3 @@
+# Use Rust's bundled linker on the x64 GNU Windows target.
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "link-self-contained=yes", "-C", "linker-flavor=ld.lld", "-C", "linker=rust-lld"]

@@ -1,0 +1,133 @@
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
+mod desktop;
+mod diagnostics;
+mod dictionary;
+mod generator;
+mod options;
+mod storage;
+mod syllables;
+#[cfg(test)]
+mod tests;
+
+use desktop::{Desktop, Message};
+use diagnostics::Diagnostics;
+use rfd::MessageDialog;
+use std::error::Error;
+use tao::{
+    dpi::{LogicalSize, PhysicalPosition},
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoop, EventLoopProxy},
+    window::{Icon, Window, WindowBuilder},
+};
+use wry::{WebView, WebViewBuilder};
+
+const NAME: &str = "Stingray Generate Password";
+const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+
+fn main() {
+    let mut diagnostics = Diagnostics::new();
+    diagnostics.record("Starting application");
+    if let Err(error) = run(diagnostics) {
+        let report = Diagnostics::new().report("Starting application", error);
+        MessageDialog::new()
+            .set_title(NAME)
+            .set_description(format!(
+                "{error}\nThe application needs to close.\n\n{report}"
+            ))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+        std::process::exit(1);
+    }
+}
+
+fn window(events: &EventLoop<Message>) -> Result<Window, Box<dyn Error>> {
+    let image = image::load_from_memory(include_bytes!("../assets/Icon.png"))?.into_rgba8();
+    let (width, height) = image.dimensions();
+    let icon = Icon::from_rgba(image.into_raw(), width, height)?;
+    let window = WindowBuilder::new()
+        .with_title(NAME)
+        .with_window_icon(Some(icon))
+        .with_inner_size(LogicalSize::new(960, 768))
+        .with_min_inner_size(LogicalSize::new(805, 560))
+        .with_visible(false)
+        .build(events)?;
+    if let Some(monitor) = window.current_monitor() {
+        let origin = monitor.position();
+        let screen = monitor.size();
+        let size = window.outer_size();
+        window.set_outer_position(PhysicalPosition::new(
+            origin.x + (screen.width.saturating_sub(size.width) / 2) as i32,
+            origin.y + (screen.height.saturating_sub(size.height) / 2) as i32,
+        ));
+    }
+    Ok(window)
+}
+
+fn webview(window: &Window, proxy: EventLoopProxy<Message>) -> wry::Result<WebView> {
+    let html = include_str!("../ui/index.html")
+        .replace("/*CSS*/", include_str!("../ui/theme.css"))
+        .replace("/*JS*/", include_str!("../ui/app.js"));
+    // Only the initial embedded document may navigate the WebView.
+    let initial_navigation = std::cell::Cell::new(true);
+    let mut context = wry::WebContext::new(storage::webview_dir());
+    let builder = WebViewBuilder::new_with_web_context(&mut context)
+        .with_html(html)
+        .with_incognito(true)
+        .with_devtools(false)
+        .with_navigation_handler(move |_| initial_navigation.replace(false))
+        .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+        .with_drag_drop_handler(|_| true)
+        .with_ipc_handler(move |request| {
+            if let Ok(message) = serde_json::from_str(request.body()) {
+                // A closed event loop no longer has a window to update.
+                let _ = proxy.send_event(message);
+            }
+        });
+    #[cfg(windows)]
+    let builder = {
+        use wry::WebViewBuilderExtWindows;
+        builder.with_browser_accelerator_keys(false)
+    };
+    #[cfg(target_os = "linux")]
+    {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        builder.build_gtk(
+            window
+                .default_vbox()
+                .expect("Tao creates a default GTK container"),
+        )
+    }
+    #[cfg(not(target_os = "linux"))]
+    builder.build(window)
+}
+
+fn run(diagnostics: Diagnostics) -> Result<(), &'static str> {
+    let dictionary =
+        dictionary::Dictionary::load().map_err(|_| "Could not read the embedded word lists.")?;
+    let events = tao::event_loop::EventLoopBuilder::with_user_event().build();
+    let window = window(&events).map_err(|_| "Could not create the desktop window.")?;
+    let view = webview(&window, events.create_proxy())
+        .map_err(|_| "Could not start the system WebView.")?;
+    let mut desktop = Desktop::new(dictionary, view, events.create_proxy(), diagnostics);
+    window.set_visible(true);
+    events.run(move |event, _, flow| {
+        *flow = ControlFlow::Wait;
+        let close = match event {
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => desktop.close(),
+            Event::UserEvent(message) => desktop.handle(message, &window),
+            Event::LoopDestroyed => {
+                window.set_visible(false);
+                false
+            }
+            _ => false,
+        };
+        if close {
+            *flow = ControlFlow::Exit;
+        }
+    })
+}

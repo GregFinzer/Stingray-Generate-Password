@@ -1,0 +1,26 @@
+[package]
+name = "stingray-generate-password"
+version = "1.0.0"
+edition = "2024"
+repository = "https://github.com/GregFinzer/Stingray-Generate-Password"
+license = "MIT"
+
+[dependencies]
+arboard = { version = "3", default-features = false }
+chrono = "0.4"
+dirs = "6"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+open = "5"
+rand = "0.9"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+tao = "0.34"
+tempfile = "3"
+unicode_categories = "0.1"
+wry = "0.53"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }

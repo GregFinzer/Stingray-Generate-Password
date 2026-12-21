@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Stingray Generate Password</title>
+<style>/*CSS*/</style>
+</head>
+<body spellcheck="false">
+<nav>
+  <details><summary accesskey="f">File</summary>
+    <div><button data-action="Exit">↪　Exit</button></div>
+  </details>
+  <details><summary accesskey="h">Help</summary>
+    <div>
+      <button id="aboutButton">ⓘ　About</button>
+      <button data-open="Help">❔　Help</button>
+      <button data-open="Logs">▤　View Log Files</button>
+    </div>
+  </details>
+</nav>
+<header>
+  <svg viewBox="0 0 20 25" width="23" height="26" aria-hidden="true">
+    <path fill-rule="evenodd" d="M3,10 L3,7 A7,7 0 0 1 17,7 L17,10 H20 V25 H0 V10 Z M6,10 H14 V7 A4,4 0 0 0 6,7 Z M9,15 H11 V20 H9 Z"/>
+  </svg>
+  <h1>Stingray Generate Password</h1>
+  <label><input type="checkbox" role="switch" id="dark">Dark mode</label>
+  <button id="reset" data-action="Reset">Reset settings</button>
+</header>
+<main>
+  <section class="settings">
+    <h2>Password settings</h2>
+    <div id="fields">
+      <label>Word style<select id="style">
+        <option value="AllWords">All Words</option>
+        <option value="PopularWords">Popular Words</option>
+        <option value="ReadableNonsense">Readable Nonsense</option>
+        <option>Unreadable</option>
+      </select></label>
+      <div class="range headings"><strong>Requirements</strong><span>Minimum</span><span>Maximum</span></div>
+      <div id="ranges"></div>
+      <hr>
+      <label>Number position<select id="number_position"></select></label>
+      <label>Special character position<select id="special_position"></select></label>
+      <label>Valid special characters<input id="symbols" autocomplete="off"></label>
+      <hr>
+      <label>Passwords to generate<input id="count" inputmode="numeric"></label>
+    </div>
+    <button id="generate">Generate Passwords</button>
+  </section>
+  <section class="results">
+    <h2>Generated passwords</h2>
+    <textarea id="output" aria-label="Generated passwords" readonly wrap="off" placeholder="Passwords will appear here"></textarea>
+    <div class="row">
+      <span id="summary">No passwords generated</span>
+      <button data-action="Clear">Clear</button>
+      <button id="copy" data-action="Copy" disabled>Copy all</button>
+    </div>
+  </section>
+  <section>
+    <h2>Check a password</h2>
+    <div class="row">
+      <input type="password" id="candidate" autocomplete="off" placeholder="Test against current settings" aria-label="Test against current settings">
+      <button id="check">Check</button>
+    </div>
+  </section>
+</main>
+<footer role="status"></footer>
+<dialog id="about">
+  <h1>Stingray Generate Password</h1>
+  <p id="version"></p>
+  <button class="link" data-open="License">License</button>
+  <button class="link" data-open="Website">Website</button>
+  <button class="ok">OK</button>
+</dialog>
+<dialog id="error">
+  <h1>An error occurred</h1>
+  <p><span id="operation"></span> failed. Leave out passwords and personal information.
+  Review the report before sharing. GitHub opens a blank form and nothing is uploaded automatically.</p>
+  <label>What were you doing? (optional)<input id="doing" maxlength="1500"></label>
+  <label>What did you expect to happen? (optional)<input id="expected" maxlength="1500"></label>
+  <label>Can you reproduce the error?
+    <select id="frequency"><option>Unknown</option><option>Always</option><option>Sometimes</option><option>Only Once</option></select>
+  </label>
+  <button id="toggle">Show Details</button>
+  <textarea id="report" readonly hidden aria-label="Error report"></textarea>
+  <div class="actions">
+    <button id="copyReport">Copy Error Report</button>
+    <button id="saveReport">Save Error Report</button>
+    <button data-open="Issues">Report Issue on GitHub</button>
+    <button data-open="Latest">View Log File</button>
+    <button data-open="Logs">Open Log Folder</button>
+  </div>
+  <span id="notice" role="status"></span>
+  <button class="ok">OK</button>
+</dialog>
+<script>/*JS*/</script>
+</body>
+</html>
