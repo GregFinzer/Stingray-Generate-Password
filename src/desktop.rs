@@ -2,6 +2,7 @@ use crate::{
     REPOSITORY,
     diagnostics::{Diagnostics, ReportContext},
     dictionary::Dictionary,
+    failure::{Failure, catch_failure},
     generator::Generator,
     options::Options,
     storage::{self, Preferences},
@@ -35,7 +36,7 @@ pub(crate) enum Message {
     Exit,
     Dismiss,
     #[serde(skip)]
-    Generated(Option<String>),
+    Generated(Result<String, Failure>),
 }
 
 #[derive(Deserialize)]
@@ -92,14 +93,14 @@ impl Desktop {
         }
     }
 
-    fn failure(&mut self, operation: &'static str, kind: &str) {
+    fn failure(&mut self, operation: &'static str, error: Failure) {
         let settings = Preferences {
             options: self.current.clone(),
             dark: self.preferences.dark,
         };
         let report = self
             .log
-            .report(operation, kind, ReportContext::Desktop(&settings));
+            .report(operation, &error, ReportContext::Desktop(&settings));
         self.send(json!({"report":report,"operation":operation}));
     }
 
@@ -110,13 +111,16 @@ impl Desktop {
     fn ready(&mut self) {
         self.log.record("Loading preferences");
         let result = Self::path().and_then(|path| Preferences::load(&path, &self.dictionary));
-        let error = result.as_ref().err().map(io::Error::kind);
+        let error = result
+            .as_ref()
+            .err()
+            .map(|e| Failure::new(e.kind().to_string()));
         self.preferences = result.unwrap_or_default();
         self.current = self.preferences.options.clone();
         self.send(json!({"preferences":self.preferences,"version":env!("CARGO_PKG_VERSION")}));
-        if let Some(kind) = error {
+        if let Some(error) = error {
             self.send(json!({"status":"Could not load saved settings. Using defaults."}));
-            self.failure("Loading preferences", &kind.to_string());
+            self.failure("Loading preferences", error);
         }
         self.log.record("Main window opened");
     }
@@ -131,7 +135,7 @@ impl Desktop {
         }
         if let Err(error) = Self::path().and_then(|path| self.preferences.save(&path)) {
             self.closing = true;
-            self.failure("Saving preferences", &error.kind().to_string());
+            self.failure("Saving preferences", Failure::new(error.kind().to_string()));
             return false;
         }
         self.log.record("Main window closed");
@@ -209,27 +213,35 @@ impl Desktop {
         let dictionary = Arc::clone(&self.dictionary);
         let proxy = self.proxy.clone();
         let worker = thread::Builder::new().spawn(move || {
-            let result = std::panic::catch_unwind(|| {
-                Generator::new(&options, &dictionary).map(|generator| generator.generate())
-            });
-            let output = result.ok().and_then(Result::ok);
+            let output = catch_failure("Password generation panicked", || {
+                Generator::new(&options, &dictionary)
+                    .map_err(|_| Failure::new("Worker rejected settings"))
+                    .map(|generator| generator.generate())
+            })
+            .flatten();
             // The window may have closed during generation.
             let _ = proxy.send_event(Message::Generated(output));
         });
-        if worker.is_err() {
-            self.finish(None);
+        if let Err(error) = worker {
+            self.finish(Err(Failure::new(format!(
+                "Could not start worker ({})",
+                error.kind()
+            ))));
         }
     }
 
-    fn finish(&mut self, result: Option<String>) {
+    fn finish(&mut self, result: Result<String, Failure>) {
         self.busy = false;
-        if let Some(output) = result {
-            self.output = output;
-            self.send(json!({"output":self.output,"count":self.preferences.options.count}));
-        } else {
-            self.output.clear();
-            self.send(json!({"clear":true,"status":"Could not generate passwords. Please check the settings."}));
-            self.failure("Generating passwords", "Worker failed");
+        match result {
+            Ok(output) => {
+                self.output = output;
+                self.send(json!({"output":self.output,"count":self.preferences.options.count}));
+            }
+            Err(error) => {
+                self.output.clear();
+                self.send(json!({"clear":true,"status":"Could not generate passwords. Please check the settings."}));
+                self.failure("Generating passwords", error);
+            }
         }
     }
 
@@ -259,7 +271,7 @@ impl Desktop {
             (false, true) => self.send(json!({"status":"Copied all passwords to the clipboard."})),
             (false, false) => {
                 self.send(json!({"status":"Cannot access the clipboard. Select the text and copy manually."}));
-                self.failure("Copying passwords", "Clipboard unavailable");
+                self.failure("Copying passwords", Failure::new("Clipboard unavailable"));
             }
         }
     }
@@ -296,21 +308,48 @@ impl Desktop {
                 .and_then(open::that),
         };
         if let Err(error) = result {
-            self.failure("Opening external link or logs", &error.kind().to_string());
+            self.failure(
+                "Opening external link or logs",
+                Failure::new(error.kind().to_string()),
+            );
         }
     }
 }
 
-fn test_error() -> &'static str {
-    let panic = std::panic::catch_unwind(|| panic!("This is a test")).unwrap_err();
-    panic
-        .downcast_ref::<&'static str>()
-        .copied()
-        .unwrap_or("Unknown error")
+#[inline(never)]
+fn test_error() -> Failure {
+    catch_failure("This is a test", || panic!("This is a test")).unwrap_err()
 }
 
-#[cfg(test)]
 #[test]
-fn test_dialog_catches_the_requested_panic() {
-    assert_eq!(test_error(), "This is a test");
+fn test_dialog_reports_the_panic_site_and_stack() {
+    let error = test_error();
+    let source = include_str!("desktop.rs")
+        .lines()
+        .nth(error.line as usize - 1)
+        .unwrap();
+    assert!(source[error.column as usize - 1..].starts_with("panic!("));
+    assert_eq!(error.file, file!());
+    let report = Diagnostics::for_test().report(
+        "Test Error Dialog",
+        &error,
+        ReportContext::Desktop(&Preferences::default()),
+    );
+    assert!(report.contains("Failure: This is a test"));
+    assert!(report.contains(&format!(
+        "Source File: {}\nLine Number: {}\nColumn Number: {}",
+        file!(),
+        error.line,
+        error.column
+    )));
+    let stack = report
+        .split_once("## Stack Trace\n~~~text\n")
+        .unwrap()
+        .1
+        .split_once("~~~")
+        .unwrap()
+        .0;
+    assert!(stack.contains("0:"), "{stack}");
+    #[cfg(all(target_os = "linux", not(debug_assertions)))]
+    assert!(stack.contains("desktop.rs:"), "{stack}");
 }

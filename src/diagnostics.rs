@@ -1,5 +1,6 @@
 use crate::{
     NAME,
+    failure::Failure,
     storage::{Preferences, log_dir},
 };
 use chrono::Utc;
@@ -158,6 +159,15 @@ impl Diagnostics {
         }
     }
 
+    #[cfg(test)]
+    pub fn for_test() -> Self {
+        Self {
+            directory: None,
+            rust_rover: false,
+            ..Self::new()
+        }
+    }
+
     pub fn current_log(&self) -> Option<&Path> {
         self.current.as_deref()
     }
@@ -220,7 +230,7 @@ impl Diagnostics {
     pub fn report(
         &mut self,
         operation: &'static str,
-        kind: &str,
+        failure: &Failure,
         context: ReportContext<'_>,
     ) -> String {
         let (fatal, theme, settings) = match context {
@@ -234,7 +244,15 @@ impl Diagnostics {
             ),
         };
         let uptime = self.start.elapsed();
-        let thread = std::thread::current().id();
+        let thread = failure.thread;
+        let Failure {
+            message,
+            file,
+            line,
+            column,
+            stack,
+            ..
+        } = failure;
         let time = Utc::now();
         let id = rand::random::<u64>();
         let is_ui = thread == self.ui_thread;
@@ -299,7 +317,15 @@ Current Operation: {operation}
 Thread: {thread:?}
 Is UI Thread: {is_ui}
 Fatal Error: {fatal}
-Failure: {kind}
+Failure: {message}
+Source File: {file}
+Line Number: {line}
+Column Number: {column}
+~~~
+
+## Stack Trace
+~~~text
+{stack}
 ~~~
 
 ## Current Settings
@@ -376,7 +402,7 @@ mod tests {
         settings.options.symbols = "~~~!".into();
         let report = log.report(
             "Test Error Dialog",
-            "This is a test",
+            &Failure::new("This is a test"),
             ReportContext::Desktop(&settings),
         );
         assert!(report.contains("Theme: Dark"));
@@ -407,20 +433,17 @@ mod tests {
 
     #[test]
     fn startup_report_includes_prior_activity_and_system_context() {
-        let mut log = Diagnostics {
-            directory: None,
-            rust_rover: false,
-            ..Diagnostics::new()
-        };
+        let mut log = Diagnostics::for_test();
         log.record("Starting application");
-        let report = log.report(
-            "Creating window",
-            "Window unavailable",
-            ReportContext::FatalStartup,
-        );
+        let line = line!() + 1;
+        let failure = Failure::new("Window unavailable");
+        assert_eq!(failure.line, line);
+        let report = log.report("Creating window", &failure, ReportContext::FatalStartup);
         for expected in [
             "Starting application",
             "Current Operation: Creating window",
+            concat!("Source File: ", file!()),
+            "## Stack Trace",
             "Fatal Error: true",
             "Settings have not been loaded yet.",
             concat!("Build Target: ", env!("BUILD_TARGET")),
@@ -431,6 +454,25 @@ mod tests {
             assert!(report.contains(expected), "Missing {expected}");
         }
         assert!(!report.contains("~~~json"));
+    }
+
+    #[test]
+    fn worker_report_keeps_the_failing_thread_and_omits_the_payload() {
+        let mut log = Diagnostics::for_test();
+        let failure = std::thread::spawn(|| {
+            crate::failure::catch_failure("Worker failed", || panic!("private candidate"))
+                .unwrap_err()
+        })
+        .join()
+        .unwrap();
+        let report = log.report(
+            "Generating passwords",
+            &failure,
+            ReportContext::Desktop(&Preferences::default()),
+        );
+        assert!(report.contains("Is UI Thread: false"));
+        assert!(report.contains("Failure: Worker failed"));
+        assert!(!report.contains("private candidate"));
     }
 
     #[test]

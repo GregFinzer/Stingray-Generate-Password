@@ -57,6 +57,11 @@ package_linux() {
 package_windows() {
     cp "$release/$binary.exe" "$stage/$name.exe"
     local files=("$name.exe")
+    if [[ "$platform" == pc-windows-msvc ]]; then
+        local pdb="${binary//-/_}.pdb"
+        cp "$release/$pdb" "$stage/$pdb"
+        files+=("$pdb")
+    fi
     if [[ "$platform" == pc-windows-gnullvm ]]; then
         local loader="" candidate
         for candidate in "$release"/build/webview2-com-sys{-,/}*/out/"$cpu"/WebView2Loader.dll; do
@@ -113,7 +118,12 @@ for target in "$@"; do
     package="$stage/Stingray-Generate-Password-$os-$cpu.$extension"
     release="target/$triple/release"
     echo "Building $triple"
-    cargo build --locked --release --target "$triple" --target-dir target
+    if [[ "$os" == Mac && $(uname -s) == Darwin ]]; then
+        CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO=packed cargo build --locked --release --target "$triple" --target-dir target
+        ditto -c -k --keepParent "$release/$binary.dSYM" "$out/Stingray-Generate-Password-Mac-$cpu.dSYM.zip"
+    else
+        cargo build --locked --release --target "$triple" --target-dir target
+    fi
     "package_${target%-*}"
     mv "$package" "$out/"
     echo "Created $out/${package##*/}"

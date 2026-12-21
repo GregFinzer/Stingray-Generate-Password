@@ -3,6 +3,7 @@
 mod desktop;
 mod diagnostics;
 mod dictionary;
+mod failure;
 mod generator;
 mod options;
 mod storage;
@@ -12,8 +13,8 @@ mod tests;
 
 use desktop::{Desktop, Message};
 use diagnostics::{Diagnostics, ReportContext};
+use failure::Failure;
 use rfd::MessageDialog;
-use std::error::Error;
 use tao::{
     dpi::{LogicalSize, PhysicalPosition},
     event::{Event, WindowEvent},
@@ -38,17 +39,21 @@ fn main() {
     }
 }
 
-fn window(events: &EventLoop<Message>) -> Result<Window, Box<dyn Error>> {
-    let image = image::load_from_memory(include_bytes!("../assets/Icon.png"))?.into_rgba8();
+fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
+    let image = image::load_from_memory(include_bytes!("../assets/Icon.png"))
+        .map_err(|_| Failure::new("Could not decode the window icon."))?
+        .into_rgba8();
     let (width, height) = image.dimensions();
-    let icon = Icon::from_rgba(image.into_raw(), width, height)?;
+    let icon = Icon::from_rgba(image.into_raw(), width, height)
+        .map_err(|_| Failure::new("Could not create the window icon."))?;
     let window = WindowBuilder::new()
         .with_title(NAME)
         .with_window_icon(Some(icon))
         .with_inner_size(LogicalSize::new(960, 768))
         .with_min_inner_size(LogicalSize::new(805, 560))
         .with_visible(false)
-        .build(events)?;
+        .build(events)
+        .map_err(|_| Failure::new("Could not create the desktop window."))?;
     #[cfg(target_os = "linux")]
     {
         use gtk::prelude::*;
@@ -129,16 +134,24 @@ fn webview(
 
 fn run(mut diagnostics: Diagnostics) -> Result<(), String> {
     let rust_rover = diagnostics.under_rust_rover();
-    let mut failure = |error| {
-        let report = diagnostics.report("Starting application", error, ReportContext::FatalStartup);
-        format!("{error}\nThe application needs to close.\n\n{report}")
+    let mut failure = |error: Failure| {
+        let report =
+            diagnostics.report("Starting application", &error, ReportContext::FatalStartup);
+        format!(
+            "{}\nThe application needs to close.\n\n{report}",
+            error.message
+        )
     };
-    let dictionary = dictionary::Dictionary::load()
-        .map_err(|_| failure("Could not read the embedded word lists."))?;
+    let dictionary = dictionary::Dictionary::load().map_err(|err| {
+        failure(Failure::new(format!(
+            "Could not read the embedded word lists. ({})",
+            err.kind()
+        )))
+    })?;
     let events = tao::event_loop::EventLoopBuilder::with_user_event().build();
-    let window = window(&events).map_err(|_| failure("Could not create the desktop window."))?;
+    let window = window(&events).map_err(&mut failure)?;
     let view = webview(&window, events.create_proxy(), rust_rover)
-        .map_err(|_| failure("Could not start the system WebView."))?;
+        .map_err(|_| failure(Failure::new("Could not start the system WebView.")))?;
     let mut desktop = Desktop::new(dictionary, view, events.create_proxy(), diagnostics);
     window.set_visible(true);
     events.run(move |event, _, flow| {

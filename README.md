@@ -94,14 +94,21 @@ loaded its preferences.
 Reports also include the build target, Rust compiler version, Git commit
 when available, detected installation type, OS and kernel, OS and process
 architectures, available processors and memory, app memory usage, WebView
-version, and whether the error was fatal and reported on the UI thread.
+version, and whether the error was fatal and occurred on the UI thread.
+Release reports include the source file, line, column and a stack trace
+without requiring `RUST_BACKTRACE`. For handled errors the location is
+where the app captured the failure. For caught panics it is the panic site.
+Optimizations and missing symbols can limit the detail in individual frames.
+Keep the PDB next to the Windows MSVC executable. Native macOS packaging
+saves a separate matching dSYM archive for debugging.
 On Linux, reports include the desktop environment and session type when
 available. Desktop reports include the active window, theme, screen
 resolution, scaling, language and time zone.
 
 When launched from RustRover, the app also writes logs to the console
 and offers **Help → Test Error Dialog**. This triggers a caught panic
-with the message `This is a test`.
+with the message `This is a test`. Choose **Show Details** to see the panic
+location and stack trace.
 
 An error dialog offers a Markdown preview, clipboard copy and local save.
 Review any description you enter before sharing it. The GitHub action
