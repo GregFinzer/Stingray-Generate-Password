@@ -161,6 +161,14 @@ function redact(text) {
   return text.replace(/~~~/g, "---").replace(sensitive, "[redacted]");
 }
 
+function timeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Unknown";
+  } catch {
+    return "Unknown";
+  }
+}
+
 function showReport(message) {
   const dialog = byId("error");
   if (dialog.open) {
@@ -173,11 +181,12 @@ function showReport(message) {
   byId("report").hidden = true;
   byId("toggle").textContent = "Show Details";
   const details = [
-    message.report, "", "## Display",
-    "Theme: " + (byId("dark").checked ? "Dark" : "Light"),
+    message.report, "", "## Display and Locale", "~~~text",
+    "Active Window: " + (byId("about").open ? "About" : "Main"),
     "Screen resolution: " + screen.width + "x" + screen.height,
     "Display scaling: " + Math.round(devicePixelRatio * 100) + "%",
-    "Culture: " + navigator.language
+    "Culture: " + navigator.language,
+    "Time Zone: " + timeZone(), "~~~"
   ].join("\n");
   dialog.oninput = () => {
     byId("report").value = [

@@ -11,7 +11,7 @@ mod syllables;
 mod tests;
 
 use desktop::{Desktop, Message};
-use diagnostics::Diagnostics;
+use diagnostics::{Diagnostics, ReportContext};
 use rfd::MessageDialog;
 use std::error::Error;
 use tao::{
@@ -28,13 +28,10 @@ const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 fn main() {
     let mut diagnostics = Diagnostics::new();
     diagnostics.record("Starting application");
-    if let Err(error) = run(diagnostics) {
-        let report = Diagnostics::new().report("Starting application", error);
+    if let Err(report) = run(diagnostics) {
         MessageDialog::new()
             .set_title(NAME)
-            .set_description(format!(
-                "{error}\nThe application needs to close.\n\n{report}"
-            ))
+            .set_description(report)
             .set_level(rfd::MessageLevel::Error)
             .show();
         std::process::exit(1);
@@ -64,10 +61,24 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Box<dyn Error>> {
     Ok(window)
 }
 
-fn webview(window: &Window, proxy: EventLoopProxy<Message>) -> wry::Result<WebView> {
-    let html = include_str!("../ui/index.html")
+fn application_html(rust_rover: bool) -> String {
+    let test_menu = if rust_rover {
+        r#"<button data-action="TestErrorDialog">⚠　Test Error Dialog</button>"#
+    } else {
+        ""
+    };
+    include_str!("../ui/index.html")
+        .replace("<!--RUSTROVER-->", test_menu)
         .replace("/*CSS*/", include_str!("../ui/theme.css"))
-        .replace("/*JS*/", include_str!("../ui/app.js"));
+        .replace("/*JS*/", include_str!("../ui/app.js"))
+}
+
+fn webview(
+    window: &Window,
+    proxy: EventLoopProxy<Message>,
+    rust_rover: bool,
+) -> wry::Result<WebView> {
+    let html = application_html(rust_rover);
     // Only the initial embedded document may navigate the WebView.
     let initial_navigation = std::cell::Cell::new(true);
     let mut context = wry::WebContext::new(storage::webview_dir());
@@ -103,13 +114,18 @@ fn webview(window: &Window, proxy: EventLoopProxy<Message>) -> wry::Result<WebVi
     builder.build(window)
 }
 
-fn run(diagnostics: Diagnostics) -> Result<(), &'static str> {
-    let dictionary =
-        dictionary::Dictionary::load().map_err(|_| "Could not read the embedded word lists.")?;
+fn run(mut diagnostics: Diagnostics) -> Result<(), String> {
+    let rust_rover = diagnostics.under_rust_rover();
+    let mut failure = |error| {
+        let report = diagnostics.report("Starting application", error, ReportContext::FatalStartup);
+        format!("{error}\nThe application needs to close.\n\n{report}")
+    };
+    let dictionary = dictionary::Dictionary::load()
+        .map_err(|_| failure("Could not read the embedded word lists."))?;
     let events = tao::event_loop::EventLoopBuilder::with_user_event().build();
-    let window = window(&events).map_err(|_| "Could not create the desktop window.")?;
-    let view = webview(&window, events.create_proxy())
-        .map_err(|_| "Could not start the system WebView.")?;
+    let window = window(&events).map_err(|_| failure("Could not create the desktop window."))?;
+    let view = webview(&window, events.create_proxy(), rust_rover)
+        .map_err(|_| failure("Could not start the system WebView."))?;
     let mut desktop = Desktop::new(dictionary, view, events.create_proxy(), diagnostics);
     window.set_visible(true);
     events.run(move |event, _, flow| {

@@ -56,9 +56,23 @@ The generated batch and check field are excluded from preferences.
 
 **Help → View Log Files** opens the local data directory's
 `StingrayGeneratePassword/Logs` folder. Up to five daily files are kept.
-When the process ancestry includes RustRover, application events also
-go to console output. Logs use fixed event names and exclude passwords,
-clipboard contents and settings values.
+Before each batch, the app logs all validated settings, including the
+special character set and dark mode. Generated passwords, passwords
+entered for checking and clipboard contents are excluded. Error reports
+include the current settings, including unsaved edits, once the app has
+loaded its preferences.
+
+Reports also include the build target, Rust compiler version, Git commit
+when available, detected installation type, OS and kernel, OS and process
+architectures, available processors and memory, app memory usage, WebView
+version, and whether the error was fatal and reported on the UI thread.
+On Linux, reports include the desktop environment and session type when
+available. Desktop reports include the active window, theme, screen
+resolution, scaling, language and time zone.
+
+When launched from RustRover, the app also writes logs to the console
+and offers **Help → Test Error Dialog**. This triggers a caught panic
+with the message `This is a test`.
 
 An error dialog offers a Markdown preview, clipboard copy and local save.
 Review any description you enter before sharing it. The GitHub action

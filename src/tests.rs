@@ -209,3 +209,10 @@ fn settings_round_trip_and_reject_bad_files() -> io::Result<()> {
     assert!(Preferences::load(&path, &DICTIONARY).is_err());
     Ok(())
 }
+
+#[test]
+fn test_error_menu_only_appears_under_rust_rover() {
+    let item = r#"data-action="TestErrorDialog""#;
+    assert!(crate::application_html(true).contains(item));
+    assert!(!crate::application_html(false).contains(item));
+}

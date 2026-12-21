@@ -1,6 +1,6 @@
 use crate::{
     REPOSITORY,
-    diagnostics::Diagnostics,
+    diagnostics::{Diagnostics, ReportContext},
     dictionary::Dictionary,
     generator::Generator,
     options::Options,
@@ -28,6 +28,7 @@ pub(crate) enum Message {
     Clear,
     Copy,
     About,
+    TestErrorDialog,
     Open(Target),
     SaveReport(String),
     CopyReport(String),
@@ -92,7 +93,13 @@ impl Desktop {
     }
 
     fn failure(&mut self, operation: &'static str, kind: &str) {
-        let report = self.log.report(operation, kind);
+        let settings = Preferences {
+            options: self.current.clone(),
+            dark: self.preferences.dark,
+        };
+        let report = self
+            .log
+            .report(operation, kind, ReportContext::Desktop(&settings));
         self.send(json!({"report":report,"operation":operation}));
     }
 
@@ -166,6 +173,12 @@ impl Desktop {
             CopyReport(report) => self.copy(Some(report)),
             SaveReport(report) => self.save_report(&report),
             About => self.log.record("Opening About dialog"),
+            TestErrorDialog => {
+                if self.log.under_rust_rover() {
+                    let error = test_error();
+                    self.failure("Test Error Dialog", error);
+                }
+            }
             Open(target) => self.open(target),
         }
         if update_theme {
@@ -183,7 +196,6 @@ impl Desktop {
         if self.busy {
             return;
         }
-        self.log.record("Generate passwords");
         if let Err(error) = Generator::new(&self.current, &self.dictionary) {
             self.log.record("Invalid settings");
             self.output.clear();
@@ -191,6 +203,7 @@ impl Desktop {
             return;
         }
         self.preferences.options = self.current.clone();
+        self.log.record_generation(&self.preferences);
         self.busy = true;
         let options = self.current.clone();
         let dictionary = Arc::clone(&self.dictionary);
@@ -286,4 +299,18 @@ impl Desktop {
             self.failure("Opening external link or logs", &error.kind().to_string());
         }
     }
+}
+
+fn test_error() -> &'static str {
+    let panic = std::panic::catch_unwind(|| panic!("This is a test")).unwrap_err();
+    panic
+        .downcast_ref::<&'static str>()
+        .copied()
+        .unwrap_or("Unknown error")
+}
+
+#[cfg(test)]
+#[test]
+fn test_dialog_catches_the_requested_panic() {
+    assert_eq!(test_error(), "This is a test");
 }

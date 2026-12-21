@@ -1,4 +1,7 @@
-use crate::{NAME, storage::log_dir};
+use crate::{
+    NAME,
+    storage::{Preferences, log_dir},
+};
 use chrono::Utc;
 use std::{
     collections::{HashSet, VecDeque},
@@ -7,11 +10,78 @@ use std::{
     path::{Path, PathBuf},
     time::Instant,
 };
-use sysinfo::{Pid, ProcessRefreshKind, RefreshKind, System};
+use sysinfo::{MemoryRefreshKind, Pid, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 
 const MAX_FILES: usize = 5;
 const MAX_EVENTS: usize = 200;
 const MAX_ACTIVITIES: usize = 100;
+
+const UNKNOWN: &str = "Unknown";
+
+fn installation() -> &'static str {
+    if cfg!(target_os = "linux") {
+        if Path::new("/.flatpak-info").exists() || env::var_os("FLATPAK_ID").is_some() {
+            return "Flatpak";
+        }
+        if env::var_os("APPIMAGE").is_some() {
+            return "AppImage";
+        }
+        if env::var_os("SNAP").is_some() {
+            return "Snap";
+        }
+    }
+    if cfg!(target_os = "macos")
+        && env::current_exe().is_ok_and(|path| path.to_string_lossy().contains(".app/Contents/"))
+    {
+        return "macOS app";
+    }
+    "Portable / unrecognized"
+}
+
+fn session_value(value: &str) -> &str {
+    if (1..=64).contains(&value.len())
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b":._-".contains(&c))
+    {
+        value
+    } else {
+        UNKNOWN
+    }
+}
+
+fn linux_session() -> String {
+    if !cfg!(target_os = "linux") {
+        return String::new();
+    }
+    let desktop = env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let display = env::var("XDG_SESSION_TYPE").unwrap_or_default();
+    format!(
+        "Desktop Environment: {}\nDisplay Server: {}\n",
+        session_value(&desktop),
+        session_value(&display)
+    )
+}
+
+fn memory_usage() -> (String, String) {
+    let mut system = System::new();
+    system.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
+    let pid = Pid::from_u32(std::process::id());
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        false,
+        ProcessRefreshKind::nothing().with_memory(),
+    );
+    let available = if system.total_memory() > 0 {
+        system.available_memory().to_string()
+    } else {
+        UNKNOWN.into()
+    };
+    let resident = system
+        .process(pid)
+        .map_or_else(|| UNKNOWN.into(), |p| p.memory().to_string());
+    (available, resident)
+}
 
 fn is_rust_rover(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
@@ -57,24 +127,33 @@ fn attach_console() {
     }
 }
 
+pub(crate) enum ReportContext<'a> {
+    FatalStartup,
+    Desktop(&'a Preferences),
+}
+
 pub(crate) struct Diagnostics {
     start: Instant,
-    console: bool,
+    ui_thread: std::thread::ThreadId,
+    rust_rover: bool,
     events: VecDeque<String>,
+    directory: Option<PathBuf>,
     current: Option<PathBuf>,
 }
 
 impl Diagnostics {
     pub fn new() -> Self {
-        let console = launched_by_rust_rover();
+        let rust_rover = launched_by_rust_rover();
         #[cfg(windows)]
-        if console {
+        if rust_rover {
             attach_console();
         }
         Self {
             start: Instant::now(),
-            console,
+            ui_thread: std::thread::current().id(),
+            rust_rover,
             events: VecDeque::new(),
+            directory: log_dir(),
             current: None,
         }
     }
@@ -83,11 +162,28 @@ impl Diagnostics {
         self.current.as_deref()
     }
 
-    // Only application-defined event names may enter the log.
+    pub fn under_rust_rover(&self) -> bool {
+        self.rust_rover
+    }
+
+    pub fn record_generation(&mut self, settings: &Preferences) {
+        self.write_event("Generate passwords", Some(settings));
+    }
+
     pub fn record(&mut self, event: &'static str) {
+        self.write_event(event, None);
+    }
+
+    fn write_event(&mut self, event: &'static str, settings: Option<&Preferences>) {
         let now = Utc::now();
-        let line = format!("{} {event}", now.to_rfc3339());
-        if self.console {
+        let mut line = format!("{} {event}", now.to_rfc3339());
+        // Keep settings out of the activity and log excerpts in shared reports.
+        let event_end = line.len();
+        if let Some(settings) = settings {
+            line.push(' ');
+            line.push_str(&serde_json::json!(settings).to_string());
+        }
+        if self.rust_rover {
             // Closing an IDE pipe must not interrupt the desktop session.
             let _ = writeln!(io::stdout(), "{line}");
         }
@@ -95,18 +191,19 @@ impl Diagnostics {
             self.events.pop_front();
         }
         let filename = format!("password-{}.log", now.format("%Y%m%d"));
-        if self.append(&filename, &line).is_err() && self.console {
+        if self.append(&filename, &line).is_err() && self.rust_rover {
             eprintln!("Could not write the application log.");
         }
+        line.truncate(event_end);
         self.events.push_back(line);
     }
 
     fn append(&mut self, name: &str, line: &str) -> io::Result<()> {
-        let directory = log_dir().ok_or(io::ErrorKind::NotFound)?;
+        let directory = self.directory.as_deref().ok_or(io::ErrorKind::NotFound)?;
         let path = directory.join(name);
         let changed = self.current.as_ref() != Some(&path);
         if changed {
-            fs::create_dir_all(&directory)?;
+            fs::create_dir_all(directory)?;
         }
         let mut file = fs::OpenOptions::new()
             .append(true)
@@ -114,22 +211,48 @@ impl Diagnostics {
             .open(&path)?;
         writeln!(file, "{line}")?;
         if changed {
-            prune(&directory)?;
+            prune(directory)?;
             self.current = Some(path);
         }
         Ok(())
     }
 
-    pub fn report(&mut self, operation: &'static str, kind: &str) -> String {
-        self.record(operation);
-        let version = env!("CARGO_PKG_VERSION");
-        let os = System::long_os_version().unwrap_or_else(|| env::consts::OS.into());
-        let arch = env::consts::ARCH;
-        let backend = wry::webview_version().unwrap_or_default();
+    pub fn report(
+        &mut self,
+        operation: &'static str,
+        kind: &str,
+        context: ReportContext<'_>,
+    ) -> String {
+        let (fatal, theme, settings) = match context {
+            ReportContext::FatalStartup => {
+                (true, UNKNOWN, "Settings have not been loaded yet.".into())
+            }
+            ReportContext::Desktop(settings) => (
+                false,
+                if settings.dark { "Dark" } else { "Light" },
+                format!("~~~json\n{:#}\n~~~", serde_json::json!(settings)),
+            ),
+        };
         let uptime = self.start.elapsed();
         let thread = std::thread::current().id();
         let time = Utc::now();
         let id = rand::random::<u64>();
+        let is_ui = thread == self.ui_thread;
+        self.record(operation);
+        let version = env!("CARGO_PKG_VERSION");
+        let os = System::long_os_version().unwrap_or_else(|| env::consts::OS.into());
+        let arch = env::consts::ARCH;
+        let backend = wry::webview_version().unwrap_or_else(|_| UNKNOWN.into());
+        let commit = option_env!("GIT_SHA").unwrap_or(UNKNOWN);
+        let compiler = option_env!("RUST_VERSION").unwrap_or(UNKNOWN);
+        let target = env!("BUILD_TARGET");
+        let installation = installation();
+        let kernel = System::kernel_version().unwrap_or_else(|| UNKNOWN.into());
+        let session = linux_session();
+        let os_arch = System::cpu_arch();
+        let processors =
+            std::thread::available_parallelism().map_or_else(|_| UNKNOWN.into(), |n| n.to_string());
+        let (available, resident) = memory_usage();
         let build = if cfg!(debug_assertions) {
             "Debug"
         } else {
@@ -146,14 +269,24 @@ impl Diagnostics {
 ~~~text
 Application Name: {NAME}
 Application Version: {version}
+Git Commit SHA: {commit}
 Build Configuration: {build}
+Build Target: {target}
+Rust Compiler: {compiler}
+Installation Type: {installation}
 Application Uptime: {uptime:?}
 ~~~
 
 ## Environment
 ~~~text
 Operating system: {os}
-Architecture: {arch}
+Kernel Version: {kernel}
+{session}OS Architecture: {os_arch}
+Process Architecture: {arch}
+Available Logical Processors: {processors}
+Available System Memory (bytes): {available}
+Process Working Set (bytes): {resident}
+Theme: {theme}
 Windowing Backend: Tao / Wry
 WebView: {backend}
 ~~~
@@ -164,8 +297,13 @@ Timestamp UTC: {time}
 Correlation ID: {id:016x}
 Current Operation: {operation}
 Thread: {thread:?}
+Is UI Thread: {is_ui}
+Fatal Error: {fatal}
 Failure: {kind}
 ~~~
+
+## Current Settings
+{settings}
 
 ## Recent Application Activity (UTC)
 ~~~text
@@ -211,6 +349,88 @@ mod tests {
         for name in ["cargo", "other.exe", "rustrover-helper"] {
             assert!(!is_rust_rover(name));
         }
+    }
+
+    #[test]
+    fn generation_log_and_report_use_their_own_settings_snapshots() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut log = Diagnostics {
+            directory: Some(dir.path().to_owned()),
+            rust_rover: false,
+            ..Diagnostics::new()
+        };
+        let mut settings = Preferences {
+            dark: true,
+            ..Preferences::default()
+        };
+        settings.options.count = 37;
+        settings.options.symbols = r#"!\@"#.into();
+        log.record_generation(&settings);
+
+        let line = fs::read_to_string(log.current_log().unwrap())?;
+        let (event, json) = line.trim_end().split_once(" passwords ").unwrap();
+        assert_eq!(serde_json::from_str::<Preferences>(json)?, settings);
+        assert_eq!(log.events.back().unwrap(), &format!("{event} passwords"));
+
+        settings.options.count = 42;
+        settings.options.symbols = "~~~!".into();
+        let report = log.report(
+            "Test Error Dialog",
+            "This is a test",
+            ReportContext::Desktop(&settings),
+        );
+        assert!(report.contains("Theme: Dark"));
+        assert!(report.contains("Fatal Error: false"));
+        assert!(report.contains("Is UI Thread: true"));
+        let (_, section) = report.split_once("## Current Settings\n~~~json\n").unwrap();
+        let (json, _) = section.split_once("\n~~~").unwrap();
+        assert_eq!(serde_json::from_str::<Preferences>(json)?, settings);
+        assert!(!report.contains(r#""count":37"#));
+        Ok(())
+    }
+
+    #[test]
+    fn session_values_allow_desktop_names_and_reject_free_text() {
+        for value in ["GNOME", "ubuntu:GNOME", "wayland", "X-Cinnamon"] {
+            assert_eq!(session_value(value), value);
+        }
+        for value in [
+            "",
+            "/home/example",
+            "user@example.com",
+            "x11\n~~~",
+            &"x".repeat(65),
+        ] {
+            assert_eq!(session_value(value), UNKNOWN);
+        }
+    }
+
+    #[test]
+    fn startup_report_includes_prior_activity_and_system_context() {
+        let mut log = Diagnostics {
+            directory: None,
+            rust_rover: false,
+            ..Diagnostics::new()
+        };
+        log.record("Starting application");
+        let report = log.report(
+            "Creating window",
+            "Window unavailable",
+            ReportContext::FatalStartup,
+        );
+        for expected in [
+            "Starting application",
+            "Current Operation: Creating window",
+            "Fatal Error: true",
+            "Settings have not been loaded yet.",
+            concat!("Build Target: ", env!("BUILD_TARGET")),
+            "Process Architecture: ",
+            "Available System Memory (bytes): ",
+            "Process Working Set (bytes): ",
+        ] {
+            assert!(report.contains(expected), "Missing {expected}");
+        }
+        assert!(!report.contains("~~~json"));
     }
 
     #[test]
