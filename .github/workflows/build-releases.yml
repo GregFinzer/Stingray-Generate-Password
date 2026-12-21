@@ -1,0 +1,43 @@
+name: Build releases
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+          - runner: windows-latest
+            target: windows-x64
+          - runner: windows-latest
+            target: windows-arm64
+            extra: aarch64-pc-windows-msvc
+          - runner: macos-latest
+            target: mac-x64
+            extra: x86_64-apple-darwin
+          - runner: macos-latest
+            target: mac-arm64
+            extra: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev squashfs-tools
+      - if: matrix.extra
+        run: rustup target add ${{ matrix.extra }}
+      - shell: bash
+        run: bash packaging/build-releases.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stingray-Generate-Password-${{ matrix.target }}
+          path: artifacts/*
+          if-no-files-found: error

@@ -47,6 +47,35 @@ cargo test --workspace
 cargo test --workspace --release
 ```
 
+## Release packages
+
+For all six builds, select **Actions → Build releases → Run workflow** on
+GitHub. Each job runs the Bash script and uploads its package for download.
+After downloading a Linux artifact, extract it and run `chmod +x *.AppImage`
+in the extraction directory.
+
+For local builds, run `./packaging/build-releases.sh` on the target OS.
+Linux builds the host architecture. Windows and Mac build both by default.
+Pass one or more target names to select specific packages in `artifacts/`.
+
+| Target | Package |
+| --- | --- |
+| `linux-x64` | Stingray-Generate-Password-Linux-x64.AppImage |
+| `linux-arm64` | Stingray-Generate-Password-Linux-arm64.AppImage |
+| `windows-x64` | Stingray-Generate-Password-Windows-x64.zip |
+| `windows-arm64` | Stingray-Generate-Password-Windows-arm64.zip |
+| `mac-x64` | Stingray-Generate-Password-Mac-x64.zip |
+| `mac-arm64` | Stingray-Generate-Password-Mac-arm64.zip |
+
+- Linux needs the build dependencies above, `curl` and `squashfs-tools`.
+  The script verifies and caches the AppImage runtime in `target/appimage/`.
+  The destination system needs GTK 3 and WebKitGTK 4.1.
+- On Windows use Git Bash with Visual Studio C++ tools for x64 and ARM64.
+  Run `rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc`.
+  The ZIP contains the executable and requires WebView2 on the destination.
+- On Mac run `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
+  The ZIP contains an ad hoc signed .app without Apple notarization.
+
 ## Settings and diagnostics
 
 The application saves its theme and valid generation settings in
