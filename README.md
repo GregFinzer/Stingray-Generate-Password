@@ -60,11 +60,11 @@ Pass one or more target names to select specific packages in `artifacts/`.
 
 | Target | Package |
 | --- | --- |
-| `linux-x64` | Stingray-Generate-Password-Linux-x64.AppImage |
+| `linux-x86_64` | Stingray-Generate-Password-Linux-x86_64.AppImage |
 | `linux-arm64` | Stingray-Generate-Password-Linux-arm64.AppImage |
-| `windows-x64` | Stingray-Generate-Password-Windows-x64.zip |
+| `windows-x86_64` | Stingray-Generate-Password-Windows-x86_64.zip |
 | `windows-arm64` | Stingray-Generate-Password-Windows-arm64.zip |
-| `mac-x64` | Stingray-Generate-Password-Mac-x64.zip |
+| `mac-x86_64` | Stingray-Generate-Password-Mac-x86_64.zip |
 | `mac-arm64` | Stingray-Generate-Password-Mac-arm64.zip |
 
 - Linux needs the build dependencies above, `curl` and `squashfs-tools`.

@@ -11,16 +11,16 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-24.04
-            target: linux-x64
+            target: linux-x86_64
           - runner: ubuntu-24.04-arm
             target: linux-arm64
           - runner: windows-latest
-            target: windows-x64
+            target: windows-x86_64
           - runner: windows-latest
             target: windows-arm64
             extra: aarch64-pc-windows-msvc
           - runner: macos-latest
-            target: mac-x64
+            target: mac-x86_64
             extra: x86_64-apple-darwin
           - runner: macos-latest
             target: mac-arm64

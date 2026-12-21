@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "Usage: $0 [linux-x64 | linux-arm64 | windows-x64 | windows-arm64 | mac-x64 | mac-arm64] ..."
+    echo "Usage: $0 [linux-x86_64 | linux-arm64 | windows-x86_64 | windows-arm64 | mac-x86_64 | mac-arm64] ..."
     echo "Defaults to the host architecture on Linux and both architectures on Windows or Mac."
 }
 
@@ -11,10 +11,10 @@ case "${1:-}" in
     -h|--help) usage; exit 0 ;;
     '')
         case "$(uname -s)-$(uname -m)" in
-            Linux-x86_64) set -- linux-x64 ;;
+            Linux-x86_64) set -- linux-x86_64 ;;
             Linux-aarch64) set -- linux-arm64 ;;
-            Darwin-*) set -- mac-x64 mac-arm64 ;;
-            MINGW*|MSYS*) set -- windows-x64 windows-arm64 ;;
+            Darwin-*) set -- mac-x86_64 mac-arm64 ;;
+            MINGW*|MSYS*) set -- windows-x86_64 windows-arm64 ;;
             *) usage >&2; exit 2 ;;
         esac ;;
 esac
@@ -64,7 +64,7 @@ package_windows() {
     fi
     if [[ "$platform" == pc-windows-gnullvm ]]; then
         local loader="" candidate
-        for candidate in "$release"/build/webview2-com-sys{-,/}*/out/"$cpu"/WebView2Loader.dll; do
+        for candidate in "$release"/build/webview2-com-sys{-,/}*/out/"${cpu/x86_64/x64}"/WebView2Loader.dll; do
             if [[ -f "$candidate" && "$candidate" -nt "$loader" ]]; then
                 loader="$candidate"
             fi
@@ -101,15 +101,16 @@ Image.open("assets/Icon.png").save(sys.argv[1], format="ICNS")' "$app/Contents/R
 }
 
 for target in "$@"; do
+    target=${target/%-x64/-x86_64}
     case "$target" in
-        linux-x64|linux-arm64) os=Linux; platform=unknown-linux-gnu; extension=AppImage ;;
-        windows-x64|windows-arm64) os=Windows; platform=pc-windows-${WINDOWS_ABI:-msvc}; extension=zip ;;
-        mac-x64|mac-arm64) os=Mac; platform=apple-darwin; extension=zip ;;
+        linux-x86_64|linux-arm64) os=Linux; platform=unknown-linux-gnu; extension=AppImage ;;
+        windows-x86_64|windows-arm64) os=Windows; platform=pc-windows-${WINDOWS_ABI:-msvc}; extension=zip ;;
+        mac-x86_64|mac-arm64) os=Mac; platform=apple-darwin; extension=zip ;;
         *) usage >&2; exit 2 ;;
     esac
     cpu=${target#*-}
     case "$cpu" in
-        x64) arch=x86_64 ;;
+        x86_64) arch=x86_64 ;;
         arm64) arch=aarch64 ;;
     esac
     triple="$arch-$platform"
