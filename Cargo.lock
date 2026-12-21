@@ -2698,6 +2698,7 @@ dependencies = [
  "chrono",
  "dirs",
  "flate2",
+ "gtk",
  "image",
  "open",
  "rand 0.9.5",

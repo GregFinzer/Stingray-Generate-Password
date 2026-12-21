@@ -216,3 +216,26 @@ fn test_error_menu_only_appears_under_rust_rover() {
     assert!(crate::application_html(true).contains(item));
     assert!(!crate::application_html(false).contains(item));
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires a Wayland display"]
+fn wayland_titlebar_accepts_button_clicks() {
+    use gtk::prelude::*;
+    use tao::platform::unix::{
+        EventLoopBuilderExtUnix, EventLoopWindowTargetExtUnix, WindowExtUnix,
+    };
+
+    let events = tao::event_loop::EventLoopBuilder::with_user_event()
+        .with_any_thread(true)
+        .build();
+    assert!(events.is_wayland());
+    let window = crate::window(&events).unwrap();
+    let titlebar = window.gtk_window().titlebar().expect("Wayland title bar");
+    if let Some(wrapper) = titlebar.downcast_ref::<gtk::EventBox>() {
+        assert!(
+            !wrapper.is_above_child(),
+            "Title bar intercepts button clicks"
+        );
+    }
+}

@@ -49,6 +49,19 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Box<dyn Error>> {
         .with_min_inner_size(LogicalSize::new(805, 560))
         .with_visible(false)
         .build(events)?;
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::*;
+        use tao::platform::unix::{EventLoopWindowTargetExtUnix, WindowExtUnix};
+
+        // Tao 0.34 puts an event box above the Wayland header, blocking its buttons.
+        if events.is_wayland()
+            && let Some(titlebar) = window.gtk_window().titlebar()
+            && let Some(wrapper) = titlebar.downcast_ref::<gtk::EventBox>()
+        {
+            wrapper.set_above_child(false);
+        }
+    }
     if let Some(monitor) = window.current_monitor() {
         let origin = monitor.position();
         let screen = monitor.size();
