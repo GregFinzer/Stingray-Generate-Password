@@ -23,6 +23,16 @@ function createFields() {
       const input = document.createElement("input");
       input.id = name + side;
       input.inputMode = "numeric";
+      input.onbeforeinput = event => {
+        if (event.data && /\D/.test(event.data)) event.preventDefault();
+      };
+      input.oninput = () => {
+        // Some paste and composition events cannot be canceled before insertion.
+        if (!/\D/.test(input.value)) return;
+        const caret = input.value.slice(0, input.selectionStart).replace(/\D/g, "").length;
+        input.value = input.value.replace(/\D/g, "");
+        input.setSelectionRange(caret, caret);
+      };
       input.setAttribute("aria-label", side + " " + label);
       row.append(input);
     }
