@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
                STINGRAY_PRIVATE_DISPLAY="1", XDG_CONFIG_HOME=str(root / "config"),
                XDG_CACHE_HOME=str(root / "cache"), XDG_DATA_HOME=str(root / "data"))
     subprocess.run(["xvfb-run", "-a", binary, "--ignored", "--exact",
-                    "tests::native_window_and_webview"], env=env, check=True, timeout=60)
+                    "tests::Should_Open_The_Native_Window_And_Exit_After_Ready"], env=env, check=True, timeout=60)
     subprocess.run([tools / "llvm-profdata", "merge", "-sparse", root / "unit.profraw",
                     root / "native.profraw", "-o", profile], check=True)
 

@@ -47,6 +47,8 @@ cargo test --workspace
 cargo test --workspace --release
 ```
 
+Run the form validation tests with Node.js 20 or later using `node --test --test-concurrency=2 ui/tests/*.test.js`.
+
 ## Unit test coverage
 
 On Ubuntu, install the Linux build dependencies above, then run

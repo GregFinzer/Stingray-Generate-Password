@@ -36,8 +36,12 @@ impl Dictionary {
     pub fn load() -> io::Result<Self> {
         let mut text = String::new();
         GzDecoder::new(ENGLISH).read_to_string(&mut text)?;
-        let popular = group(POPULAR.lines().map(str::to_owned))?;
-        let words = text.lines().chain(POPULAR.lines());
+        Self::from_lists(POPULAR, &text)
+    }
+
+    fn from_lists(popular_words: &str, text: &str) -> io::Result<Self> {
+        let popular = group(popular_words.lines().map(str::to_owned))?;
+        let words = text.lines().chain(popular_words.lines());
         let english = group(words.map(str::to_ascii_lowercase))?;
         if popular.len() != 10 || popular[3..].iter().any(Vec::is_empty) || english.len() <= 10 {
             return Err(io::ErrorKind::InvalidData.into());
@@ -95,3 +99,6 @@ fn reachable_lengths(lengths: &[usize]) -> Vec<Vec<bool>> {
     }
     possible
 }
+
+#[cfg(test)]
+mod tests;

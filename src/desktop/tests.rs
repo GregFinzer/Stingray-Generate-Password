@@ -1,19 +1,28 @@
+#![allow(non_snake_case)]
+
 use super::*;
 
+/// Checks the test dialog against the actual panic location and captured stack.
 #[test]
-fn test_dialog_reports_the_panic_site_and_stack() {
+fn Should_Report_The_Panic_Site_And_Stack() {
+    // Arrange
+    let mut log = Diagnostics::for_test();
+
+    // Act
     let error = test_error();
     let source = include_str!("../desktop.rs")
         .lines()
         .nth(error.line as usize - 1)
         .unwrap();
-    assert!(source[error.column as usize - 1..].starts_with("panic!("));
-    assert!(error.file.ends_with("desktop.rs"));
-    let report = Diagnostics::for_test().report(
+    let report = log.report(
         "Test Error Dialog",
         &error,
         ReportContext::Desktop(&Preferences::default()),
     );
+
+    // Assert
+    assert!(source[error.column as usize - 1..].starts_with("panic!("));
+    assert!(error.file.ends_with("desktop.rs"));
     assert!(report.contains("Failure: This is a test"));
     assert!(report.contains(&format!(
         "Source File: {}\nLine Number: {}\nColumn Number: {}",
@@ -91,35 +100,54 @@ fn desktop(path: Option<PathBuf>) -> Desktop<FakePlatform> {
     )
 }
 
+/// Loads saved preferences, changes theme and verifies that reset persists only the theme choice.
 #[test]
-fn ready_restores_preferences_and_reset_keeps_theme_choice() -> io::Result<()> {
+fn Should_Keep_The_Selected_Theme_When_Resetting_Settings() -> io::Result<()> {
+    // Arrange
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("settings.json");
     let mut saved = Preferences::default();
     saved.options.count = 5;
     saved.save(&path)?;
     let mut app = desktop(Some(path.clone()));
-    assert!(!app.handle(Message::Ready));
-    assert_eq!(app.platform.updates[0]["preferences"], json!(saved));
-    assert_eq!(app.platform.theme, Some(WindowTheme::Light));
+
+    // Act
+    let ready_exit = app.handle(Message::Ready);
+    let initial_theme = app.platform.theme;
     app.handle(Message::Theme(true));
-    assert_eq!(app.platform.theme, Some(WindowTheme::Dark));
     app.handle(Message::Reset);
+    let exit = app.handle(Message::Exit);
+
+    // Assert
+    assert_eq!(app.platform.updates[0]["preferences"], json!(saved));
+    assert!(!ready_exit);
+    assert_eq!(initial_theme, Some(WindowTheme::Light));
+    assert_eq!(app.platform.theme, Some(WindowTheme::Dark));
     let expected = Preferences {
         dark: true,
         ..Default::default()
     };
     assert_eq!(app.platform.updates[1]["preferences"], json!(expected));
-    assert!(app.handle(Message::Exit));
+    assert!(exit);
     assert_eq!(Preferences::load(&path, &app.dictionary)?, expected);
     Ok(())
 }
 
+/// Verifies fallback to defaults and the close sequence after a save error.
 #[test]
-fn broken_settings_fall_back_and_failed_save_waits_for_dismissal() {
+fn Should_Wait_For_Dismissal_After_A_Failed_Save() {
+    // Arrange
     let dir = tempfile::tempdir().unwrap();
     let mut app = desktop(Some(dir.path().to_owned()));
+
+    // Act
     app.handle(Message::Ready);
+    let dismiss_load = app.handle(Message::Dismiss);
+    let close = app.close();
+    let dismiss_save = app.handle(Message::Dismiss);
+    let retry = app.close();
+
+    // Assert
     assert_eq!(
         app.platform.updates[0]["preferences"],
         json!(Preferences::default())
@@ -131,26 +159,29 @@ fn broken_settings_fall_back_and_failed_save_waits_for_dismissal() {
             .contains("defaults")
     );
     assert_eq!(app.platform.updates[2]["operation"], "Loading preferences");
-    assert!(!app.handle(Message::Dismiss));
-    assert!(!app.close());
+    assert!(!dismiss_load);
+    assert!(!close);
     assert_eq!(app.platform.updates[3]["operation"], "Saving preferences");
-    assert!(app.handle(Message::Dismiss));
-    assert!(app.close());
+    assert!(dismiss_save);
+    assert!(retry);
 }
 
+/// Checks duplicate generation requests, candidate verification and clearing after copying.
 #[test]
-fn generation_uses_one_worker_and_preserves_last_valid_settings() {
+fn Should_Use_One_Worker_And_Preserve_Copied_Output() {
+    // Arrange
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("settings.json");
-    let mut app = desktop(Some(path.clone()));
-    let mut options = Options {
+    let mut app = desktop(Some(dir.path().join("settings.json")));
+    let options = Options {
         count: 3,
         ..Default::default()
     };
-    app.handle(Message::Edit(options.clone()));
+    app.handle(Message::Edit(options));
+
+    // Act
     app.handle(Message::Generate);
     app.handle(Message::Generate);
-    assert!(app.busy);
+    let started = app.busy;
     let result = app
         .platform
         .worker
@@ -159,50 +190,92 @@ fn generation_uses_one_worker_and_preserves_last_valid_settings() {
         .recv_timeout(Duration::from_secs(10))
         .unwrap();
     app.handle(result);
-    assert!(!app.busy);
-    assert_eq!(app.output.lines().count(), 3);
-    assert_eq!(
-        app.platform.updates[0],
-        json!({"output":app.output,"count":3})
-    );
-    app.handle(Message::Check(app.output.lines().next().unwrap().into()));
+    let finished = !app.busy;
+    let output = app.output.clone();
+    app.handle(Message::Check(output.lines().next().unwrap().into()));
+    app.platform.clipboard = Some(String::new());
+    app.handle(Message::Copy);
+    app.handle(Message::Clear);
+
+    // Assert
+    assert!(started && finished);
+    assert_eq!(app.preferences.options.count, 3);
+    assert_eq!(output.lines().count(), 3);
+    assert_eq!(app.platform.updates[0], json!({"output":output,"count":3}));
     assert_eq!(
         app.platform.updates[1]["status"],
         "Password matches the current settings."
     );
-    app.handle(Message::Check(String::new()));
-    assert_eq!(
-        app.platform.updates[2]["invalid"],
-        "Check a password is required."
-    );
-    app.platform.clipboard = Some(String::new());
-    app.handle(Message::Copy);
-    assert_eq!(app.platform.clipboard.as_ref().unwrap(), &app.output);
-    app.handle(Message::Clear);
+    assert_eq!(app.platform.clipboard.as_ref().unwrap(), &output);
     assert!(app.output.is_empty());
     assert_eq!(app.platform.updates.last().unwrap()["clear"], true);
-    assert_eq!(app.platform.clipboard.as_ref().unwrap().lines().count(), 3);
-    options.count = 0;
+}
+
+/// Rejects generation and checking with invalid settings and saves the previous valid count.
+#[test]
+fn Should_Keep_Last_Valid_Settings_After_Invalid_Edits() {
+    // Arrange
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.json");
+    let mut app = desktop(Some(path.clone()));
+    app.preferences.options.count = 3;
+    app.output = "previous".into();
+    let options = Options {
+        count: 0,
+        ..Default::default()
+    };
     app.handle(Message::Edit(options));
+
+    // Act
     app.handle(Message::Generate);
-    assert!(app.platform.updates.last().unwrap()["invalid"].is_string());
-    assert!(!app.busy);
-    assert!(app.close());
+    app.handle(Message::Check("candidate".into()));
+    let closed = app.close();
+    let saved = Preferences::load(&path, &app.dictionary).unwrap();
+
+    // Assert
+    let error = json!({"invalid":"Passwords to generate must be between 1 and 10000."});
+    assert_eq!(app.platform.updates, [error.clone(), error]);
+    assert!(app.output.is_empty());
+    assert!(!app.busy && app.platform.worker.is_none());
+    assert!(closed);
+    assert_eq!(saved.options.count, 3);
+}
+
+/// Checks that empty, whitespace and short candidates identify the candidate field.
+#[test]
+fn Should_Mark_Blank_And_Invalid_Candidates() {
+    // Arrange
+    let mut app = desktop(None);
+
+    // Act
+    for candidate in ["", "  \t", "short"] {
+        app.handle(Message::Check(candidate.into()));
+    }
+
+    // Assert
+    let required = json!({"invalid":"Check a password is required.", "fields":["candidate"]});
     assert_eq!(
-        Preferences::load(&path, &app.dictionary)
-            .unwrap()
-            .options
-            .count,
-        3
+        app.platform.updates,
+        [
+            required.clone(),
+            required,
+            json!({"invalid":"Password length is outside the selected range.", "fields":["candidate"]})
+        ]
     );
 }
 
+/// Checks that a failed worker clears output and omits it from the error report.
 #[test]
-fn worker_failure_clears_previous_output_and_reports_operation() {
+fn Should_Clear_Private_Output_After_Worker_Failure() {
+    // Arrange
     let mut app = desktop(None);
     app.output = "Old!Password42-Private".into();
     app.busy = true;
+
+    // Act
     app.handle(Message::Generated(Err(Failure::new("worker failed"))));
+
+    // Assert
     assert!(!app.busy);
     assert!(app.output.is_empty());
     assert_eq!(app.platform.updates[0]["clear"], true);
@@ -215,65 +288,89 @@ fn worker_failure_clears_previous_output_and_reports_operation() {
     );
 }
 
+/// Checks password and report clipboard failures followed by a successful report copy.
 #[test]
-fn clipboard_errors_and_report_copy_have_distinct_responses() {
+fn Should_Distinguish_Password_And_Report_Copy_Results() {
+    // Arrange
     let mut app = desktop(None);
+
+    // Act
     app.handle(Message::Copy);
-    assert_eq!(app.platform.updates[1]["operation"], "Copying passwords");
     app.handle(Message::CopyReport("details".into()));
+    app.platform.clipboard = Some(String::new());
+    app.handle(Message::CopyReport("details".into()));
+
+    // Assert
+    assert_eq!(app.platform.updates[1]["operation"], "Copying passwords");
     assert_eq!(
         app.platform.updates[2]["notice"],
         "Copy Error Report failed."
     );
-    app.platform.clipboard = Some(String::new());
-    app.handle(Message::CopyReport("details".into()));
     assert_eq!(app.platform.clipboard.as_deref(), Some("details"));
     assert_eq!(app.platform.updates[3]["notice"], "Report copied.");
 }
 
+/// Checks silent cancellation, write failure feedback and saved content.
 #[test]
-fn save_report_handles_cancel_write_error_and_success() {
+fn Should_Handle_Cancelled_Failed_And_Successful_Report_Saves() {
+    // Arrange
     let mut app = desktop(None);
     let dir = tempfile::tempdir().unwrap();
+
+    // Act
     app.handle(Message::SaveReport("cancel".into()));
-    assert!(app.platform.updates.is_empty());
+    let silent = app.platform.updates.is_empty();
     app.platform.report_path = Some(dir.path().into());
     app.handle(Message::SaveReport("fail".into()));
+    let path = dir.path().join("report.md");
+    app.platform.report_path = Some(path.clone());
+    app.handle(Message::SaveReport("details".into()));
+
+    // Assert
     assert_eq!(
         app.platform.updates[0]["notice"],
         "Save Error Report failed."
     );
-    let path = dir.path().join("report.md");
-    app.platform.report_path = Some(path.clone());
-    app.handle(Message::SaveReport("details".into()));
+    assert!(silent);
     assert_eq!(fs::read_to_string(path).unwrap(), "details");
     assert_eq!(app.platform.updates[1]["notice"], "Report saved.");
 }
 
+/// Verifies external destinations and the error when no latest log exists.
 #[test]
-fn links_use_known_destinations_and_missing_log_reports_failure() {
+fn Should_Open_Known_Links_And_Report_A_Missing_Log() {
+    // Arrange
     let mut app = desktop(None);
+
+    // Act
     app.handle(Message::About);
     app.handle(Message::TestErrorDialog);
-    assert!(app.platform.updates.is_empty());
-    for (target, suffix) in [
-        (Target::Website, ""),
-        (Target::License, "/blob/main/LICENSE"),
-        (Target::Help, "#stingray-generate-password"),
-        (Target::Issues, "/issues/new/choose"),
+    let silent = app.platform.updates.is_empty();
+    for target in [
+        Target::Website,
+        Target::License,
+        Target::Help,
+        Target::Issues,
+        Target::Latest,
+        Target::Logs,
     ] {
         app.handle(Message::Open(target));
-        assert_eq!(
-            app.platform.opened.pop().unwrap().to_str().unwrap(),
-            format!("{REPOSITORY}{suffix}")
-        );
     }
-    app.handle(Message::Open(Target::Latest));
+
+    // Assert
+    assert!(silent);
     assert_eq!(
         app.platform.updates[0]["operation"],
         "Opening external link or logs"
     );
-    assert!(app.platform.opened.is_empty());
-    app.handle(Message::Open(Target::Logs));
-    assert_eq!(app.platform.opened.pop(), storage::log_dir());
+    let mut expected = [
+        "",
+        "/blob/main/LICENSE",
+        "#stingray-generate-password",
+        "/issues/new/choose",
+    ]
+    .map(|suffix| PathBuf::from(format!("{REPOSITORY}{suffix}")))
+    .to_vec();
+    expected.extend(storage::log_dir());
+    assert_eq!(app.platform.opened, expected);
 }

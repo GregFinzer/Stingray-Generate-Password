@@ -1,3 +1,5 @@
+#![allow(non_snake_case)]
+
 use super::*;
 
 impl Diagnostics {
@@ -10,18 +12,26 @@ impl Diagnostics {
     }
 }
 
+/// Matches supported RustRover launcher names and rejects similar executables.
 #[test]
-fn only_rust_rover_launchers_match() {
-    for name in ["rustrover64.exe", "RustRover", "rustrover.sh"] {
-        assert!(is_rust_rover(name));
-    }
-    for name in ["cargo", "other.exe", "rustrover-helper"] {
-        assert!(!is_rust_rover(name));
-    }
+fn Should_Recognize_Only_RustRover_Launchers() {
+    // Arrange
+    let launchers = ["rustrover64.exe", "RustRover", "rustrover.sh"];
+    let others = ["cargo", "other.exe", "rustrover-helper"];
+
+    // Act
+    let matches = launchers.map(is_rust_rover);
+    let rejected = others.map(is_rust_rover);
+
+    // Assert
+    assert_eq!(matches, [true; 3]);
+    assert_eq!(rejected, [false; 3]);
 }
 
+/// Checks that a later edit changes the report while preserving the generation log.
 #[test]
-fn generation_log_and_report_use_their_own_settings_snapshots() -> io::Result<()> {
+fn Should_Keep_Separate_Settings_For_Generation_And_Reports() -> io::Result<()> {
+    // Arrange
     let dir = tempfile::tempdir()?;
     let mut log = Diagnostics {
         directory: Some(dir.path().to_owned()),
@@ -34,13 +44,17 @@ fn generation_log_and_report_use_their_own_settings_snapshots() -> io::Result<()
     };
     settings.options.count = 37;
     settings.options.symbols = r#"!\@"#.into();
+    let original = Preferences {
+        options: settings.options.clone(),
+        dark: settings.dark,
+    };
+
+    // Act
     log.record_generation(&settings);
+    let recorded = log.events.back().unwrap().clone();
 
     let line = fs::read_to_string(log.current_log().unwrap())?;
     let (event, json) = line.trim_end().split_once(" passwords ").unwrap();
-    assert_eq!(serde_json::from_str::<Preferences>(json)?, settings);
-    assert_eq!(log.events.back().unwrap(), &format!("{event} passwords"));
-
     settings.options.count = 42;
     settings.options.symbols = "~~~!".into();
     let report = log.report(
@@ -48,6 +62,11 @@ fn generation_log_and_report_use_their_own_settings_snapshots() -> io::Result<()
         &Failure::new("This is a test"),
         ReportContext::Desktop(&settings),
     );
+
+    // Assert
+    assert_eq!(serde_json::from_str::<Preferences>(json)?, original);
+    assert_eq!(recorded, format!("{event} passwords"));
+
     assert!(report.contains("Theme: Dark"));
     assert!(report.contains("Fatal Error: false"));
     assert!(report.contains("Is UI Thread: true"));
@@ -58,30 +77,51 @@ fn generation_log_and_report_use_their_own_settings_snapshots() -> io::Result<()
     Ok(())
 }
 
+/// Accepts desktop identifiers up to 64 bytes and hides free text and paths.
 #[test]
-fn session_values_allow_desktop_names_and_reject_free_text() {
-    for value in ["GNOME", "ubuntu:GNOME", "wayland", "X-Cinnamon"] {
-        assert_eq!(session_value(value), value);
-    }
-    for value in [
+fn Should_Filter_Invalid_Session_Values() {
+    // Arrange
+    let longest = "x".repeat(64);
+    let valid = [
+        "GNOME",
+        "ubuntu:GNOME",
+        "wayland",
+        "X-Cinnamon",
+        "a",
+        "X_1.2",
+        &longest,
+    ];
+    let invalid = [
         "",
         "/home/example",
         "user@example.com",
         "x11\n~~~",
         &"x".repeat(65),
-    ] {
-        assert_eq!(session_value(value), UNKNOWN);
-    }
+    ];
+
+    // Act
+    let accepted = valid.map(session_value);
+    let filtered = invalid.map(session_value);
+
+    // Assert
+    assert_eq!(accepted, valid);
+    assert_eq!(filtered, [UNKNOWN; 5]);
 }
 
+/// Checks startup diagnostics before preferences have loaded.
 #[test]
-fn startup_report_includes_prior_activity_and_system_context() {
+fn Should_Include_Activity_And_System_Context_In_Startup_Reports() {
+    // Arrange
     let mut log = Diagnostics::for_test();
     log.record("Starting application");
     let line = line!() + 1;
     let failure = Failure::new("Window unavailable");
-    assert_eq!(failure.line, line);
+
+    // Act
     let report = log.report("Creating window", &failure, ReportContext::FatalStartup);
+
+    // Assert
+    assert_eq!(failure.line, line);
     for expected in [
         "Starting application",
         "Current Operation: Creating window",
@@ -99,49 +139,68 @@ fn startup_report_includes_prior_activity_and_system_context() {
     assert!(!report.contains("~~~json"));
 }
 
+/// Checks that a background panic identifies the worker without exposing the candidate.
 #[test]
-fn worker_report_keeps_the_failing_thread_and_omits_the_payload() {
+fn Should_Omit_Private_Panic_Data_From_Worker_Reports() {
+    // Arrange
     let mut log = Diagnostics::for_test();
     let failure = std::thread::spawn(|| {
         crate::failure::catch_failure("Worker failed", || panic!("private candidate")).unwrap_err()
     })
     .join()
     .unwrap();
+
+    // Act
     let report = log.report(
         "Generating passwords",
         &failure,
         ReportContext::Desktop(&Preferences::default()),
     );
+
+    // Assert
     assert!(report.contains("Is UI Thread: false"));
     assert!(report.contains("Failure: Worker failed"));
     assert!(!report.contains("private candidate"));
 }
 
+/// Prunes old daily logs while keeping the newest log and unrelated files.
 #[test]
-fn rotation_preserves_unrelated_files() -> io::Result<()> {
+fn Should_Preserve_Unrelated_Files_During_Log_Rotation() -> io::Result<()> {
+    // Arrange
     let dir = tempfile::tempdir()?;
     for day in 1..=8 {
         fs::write(dir.path().join(format!("password-2026120{day}.log")), "")?;
     }
     fs::write(dir.path().join("password-other.log"), "")?;
+
+    // Act
     prune(dir.path())?;
+
+    // Assert
+    assert!(dir.path().join("password-other.log").exists());
     assert_eq!(fs::read_dir(dir.path())?.count(), 6);
     assert!(dir.path().join("password-20261208.log").exists());
     Ok(())
 }
 
+/// Verifies both history limits and inclusion of the current operation.
 #[test]
-fn activity_and_log_history_keep_only_the_most_recent_events() {
+fn Should_Limit_Activity_And_Log_History() {
+    // Arrange
     let mut log = Diagnostics::for_test();
     log.record("Expired event");
     for _ in 1..MAX_EVENTS {
         log.record("Retained event");
     }
+
+    // Act
     let report = log.report(
         "Last event",
         &Failure::new("error"),
         ReportContext::FatalStartup,
     );
+
+    // Assert
     let (_, history) = report.split_once("## Recent Application Activity").unwrap();
     let (activity, logs) = history.split_once("## Recent Application Logs").unwrap();
     assert!(!history.contains("Expired event"));
