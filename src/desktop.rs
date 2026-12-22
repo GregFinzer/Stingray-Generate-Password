@@ -73,6 +73,18 @@ impl Platform for Native {
     }
 
     fn set_theme(&mut self, theme: WindowTheme) {
+        #[cfg(target_os = "linux")]
+        {
+            use gtk::prelude::*;
+            use tao::platform::unix::WindowExtUnix;
+
+            let context = self.window.gtk_window().style_context();
+            if theme == WindowTheme::Dark {
+                context.add_class("stingray-dark");
+            } else {
+                context.remove_class("stingray-dark");
+            }
+        }
         self.window.set_theme(Some(theme));
     }
 
@@ -301,12 +313,17 @@ impl<P: Platform> Desktop<P> {
 
     fn check(&mut self, candidate: &str) {
         self.log.record("Check password");
-        let result = Generator::new(&self.current, &self.dictionary)
-            .and_then(|generator| generator.check(candidate).map_err(String::from));
-        let status = result
-            .err()
-            .unwrap_or_else(|| "Password matches the current settings.".into());
-        self.send(json!({"status":status}));
+        if candidate.trim().is_empty() {
+            self.send(json!({"invalid":"Check a password is required.", "fields":["candidate"]}));
+            return;
+        }
+        match Generator::new(&self.current, &self.dictionary) {
+            Err(error) => self.send(json!({"invalid":error})),
+            Ok(generator) => match generator.check(candidate) {
+                Err(error) => self.send(json!({"invalid":error, "fields":["candidate"]})),
+                Ok(()) => self.send(json!({"status":"Password matches the current settings."})),
+            },
+        }
     }
 
     fn copy(&mut self, report: Option<String>) {

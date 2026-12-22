@@ -1,11 +1,11 @@
 "use strict";
 const byId = id => document.getElementById(id);
 const send = (action, data) => window.ipc.postMessage(JSON.stringify({action, data}));
-const statusLine = document.querySelector("footer");
+const statusLine = byId("status");
 const main = document.querySelector("main");
 const ranges = {
-  length: "Length", numbers: "Numbers", specials: "Special characters",
-  uppercase: "Uppercase letters", lowercase: "Lowercase letters", words: "Words"
+  length: "Length", numbers: "Numbers", specials: "Special Characters",
+  uppercase: "Uppercase Letters", lowercase: "Lowercase Letters", words: "Words"
 };
 
 function createFields() {
@@ -14,29 +14,26 @@ function createFields() {
     row.className = "range";
     row.textContent = label;
     for (const side of ["Minimum", "Maximum"]) {
-      if (name === "lowercase" && side === "Maximum") {
-        const dash = document.createElement("span");
-        dash.textContent = "—";
-        row.append(dash);
-        continue;
-      }
       const input = document.createElement("input");
       input.id = name + side;
       input.inputMode = "numeric";
-      input.onbeforeinput = event => {
-        if (event.data && /\D/.test(event.data)) event.preventDefault();
-      };
-      input.oninput = () => {
-        // Some paste and composition events cannot be canceled before insertion.
-        if (!/\D/.test(input.value)) return;
-        const caret = input.value.slice(0, input.selectionStart).replace(/\D/g, "").length;
-        input.value = input.value.replace(/\D/g, "");
-        input.setSelectionRange(caret, caret);
-      };
+      input.maxLength = 4;
       input.setAttribute("aria-label", side + " " + label);
       row.append(input);
     }
     byId("ranges").append(row);
+  }
+  for (const input of document.querySelectorAll('input[inputmode="numeric"]')) {
+    input.onbeforeinput = event => {
+      if (event.data && /\D/.test(event.data)) event.preventDefault();
+    };
+    input.oninput = () => {
+      // Some paste and composition events cannot be canceled before insertion.
+      if (!/\D/.test(input.value)) return;
+      const caret = input.value.slice(0, input.selectionStart).replace(/\D/g, "").length;
+      input.value = input.value.replace(/\D/g, "");
+      input.setSelectionRange(caret, caret);
+    };
   }
   for (const id of ["number_position", "special_position"]) {
     for (const position of ["Center", "Left", "Random", "Right"]) {
@@ -60,7 +57,7 @@ function restore({options, dark}) {
       byId(key + "Minimum").value = value[0];
       byId(key + "Maximum").value = value[1];
     } else {
-      byId(key === "lowercase" ? "lowercaseMinimum" : key).value = value;
+      byId(key).value = value;
     }
   }
   updateWords();
@@ -68,7 +65,7 @@ function restore({options, dark}) {
 
 function number(id) {
   const value = byId(id).value;
-  // Keep invalid text editable while letting Rust supply the range message.
+  // An empty edit must never be saved as a valid zero.
   return /^\d+$/.test(value) ? Math.min(Number(value), 10001) : 10001;
 }
 
@@ -79,13 +76,80 @@ function readOptions() {
   }
   for (const key of Object.keys(ranges)) {
     const min = number(key + "Minimum");
-    options[key] = key === "lowercase" ? min : [min, number(key + "Maximum")];
+    options[key] = [min, number(key + "Maximum")];
   }
   const [min, max] = options.words;
   if (options.style === "Unreadable" && (!min || min > max || max > 1024)) {
     options.words = [2, 3];
   }
   return options;
+}
+
+function validationErrors(checking) {
+  const errors = [];
+  function validateNumber(id, label, min, max) {
+    const value = byId(id).value;
+    if (!value) {
+      errors.push({ids: [id], message: label + " is required."});
+    } else if (!/^\d+$/.test(value) || Number(value) < min || Number(value) > max) {
+      errors.push({ids: [id], message: label + " must be between " + min + " and " + max + "."});
+    } else {
+      return Number(value);
+    }
+  }
+
+  for (const [key, label] of Object.entries(ranges)) {
+    const minimum = key + "Minimum";
+    const maximum = key + "Maximum";
+    if (byId(minimum).disabled) continue;
+    const lower = key === "length" || key === "words" ? 1 : 0;
+    const min = validateNumber(minimum, "Minimum " + label, lower, 1024);
+    const max = validateNumber(maximum, "Maximum " + label, lower, 1024);
+    if (min > max) {
+      errors.push({ids: [minimum, maximum],
+        message: "Minimum " + label + " must be less than or equal to the Maximum " + label + "."});
+    }
+  }
+  const symbols = byId("symbols").value;
+  if (!symbols && Number(byId("specialsMinimum").value) > 0) {
+    errors.push({ids: ["symbols"], message: "Valid special characters is required."});
+  } else if (/[^\p{P}\p{S}]/u.test(symbols) || /[\uD800-\uDFFF]/.test(symbols)) {
+    errors.push({ids: ["symbols"], message: "Special characters must be punctuation or symbols without spaces."});
+  }
+  validateNumber("count", "Passwords to generate", 1, 10000);
+  if (checking && !byId("candidate").value.trim()) {
+    errors.push({ids: ["candidate"], message: "Check a password is required."});
+  }
+  return errors;
+}
+
+let displayedErrors = [];
+
+function showErrors(errors, scroll = true) {
+  displayedErrors = errors;
+  const list = byId("validation");
+  list.replaceChildren();
+  for (const input of main.querySelectorAll('[aria-invalid="true"]')) {
+    input.removeAttribute("aria-invalid");
+  }
+  for (const {ids, message} of errors) {
+    for (const id of ids) byId(id).setAttribute("aria-invalid", "true");
+    const item = document.createElement("li");
+    item.textContent = message;
+    list.append(item);
+  }
+  list.hidden = !errors.length;
+  if (scroll && errors.length) {
+    list.scrollTop = 0;
+    list.scrollIntoView({block: "nearest"});
+  }
+}
+
+function validate(checking) {
+  statusLine.textContent = "";
+  const errors = validationErrors(checking);
+  showErrors(errors);
+  return !errors.length;
 }
 
 function showOutput(text, summary) {
@@ -97,6 +161,7 @@ function showOutput(text, summary) {
 }
 
 function receive(message) {
+  if (message.preferences || message.clear) showErrors([]);
   if (message.preferences) restore(message.preferences);
   if (message.version) byId("version").textContent = document.title + " " + message.version;
   if (message.clear) {
@@ -105,8 +170,8 @@ function receive(message) {
     statusLine.textContent = "";
   }
   if (message.invalid) {
-    showOutput("", "Check settings");
-    statusLine.textContent = message.invalid;
+    if (main.inert) showOutput("", "Check settings");
+    showErrors([{ids: message.fields || [], message: message.invalid}]);
   }
   if (message.output) {
     const count = message.count;
@@ -122,17 +187,27 @@ function bindControls() {
     updateWords();
     send("Edit", readOptions());
   };
+  // Keep feedback current only for fields that failed the last action.
+  main.oninput = () => {
+    if (!displayedErrors.length) return;
+    const marked = new Set(displayedErrors.flatMap(error => error.ids));
+    const remaining = validationErrors(marked.has("candidate"));
+    showErrors(remaining.filter(error => error.ids.every(id => marked.has(id))), false);
+  };
   byId("dark").onchange = event => {
     document.body.classList.toggle("dark", event.target.checked);
     send("Theme", event.target.checked);
   };
   byId("generate").onclick = () => {
+    if (!validate(false)) return;
     main.inert = byId("reset").disabled = true;
     byId("summary").textContent = "Generating…";
     statusLine.textContent = "";
     send("Generate");
   };
-  byId("check").onclick = () => send("Check", byId("candidate").value);
+  byId("check").onclick = () => {
+    if (validate(true)) send("Check", byId("candidate").value);
+  };
   byId("aboutButton").onclick = () => {
     send("About");
     byId("about").showModal();

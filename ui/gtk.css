@@ -1,0 +1,10 @@
+/* WebKitGTK renders select popups outside the HTML document. */
+.stingray-dark webkitwebview window scrolledwindow treeview.view {
+  background-color: #101925;
+  color: #f1f6ff;
+}
+.stingray-dark webkitwebview window scrolledwindow treeview.view:hover,
+.stingray-dark webkitwebview window scrolledwindow treeview.view:selected {
+  background-color: #385375;
+  color: #f1f6ff;
+}

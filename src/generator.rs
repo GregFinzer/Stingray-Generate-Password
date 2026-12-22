@@ -37,7 +37,7 @@ impl Options {
     fn plans(&self, dictionary: &Dictionary) -> Vec<Plan> {
         let specials = self.available_specials();
         let required = self.length.0.saturating_sub(self.numbers.1 + specials.1);
-        let minimum = required.max(self.lowercase + self.uppercase.0);
+        let minimum = required.max(self.lowercase.0 + self.uppercase.0);
         let Some(maximum) = self.length.1.checked_sub(self.numbers.0 + specials.0) else {
             return Vec::new();
         };
@@ -48,7 +48,13 @@ impl Options {
         };
         let mut plans = Vec::new();
         for words in counts {
-            let start = minimum.max(words + self.lowercase);
+            let start = minimum.max(words + self.lowercase.0);
+            let upper_limit = if self.style == Style::Unreadable {
+                self.uppercase.1
+            } else {
+                words
+            };
+            let maximum = maximum.min(upper_limit + self.lowercase.1);
             let totals: Vec<_> = (start..=maximum)
                 .filter(|&n| match self.style {
                     Style::Unreadable => true,
@@ -128,7 +134,9 @@ impl<'a> Generator<'a> {
     fn letters(&self, total: usize, words: usize) -> String {
         if self.options.style == Style::Unreadable {
             let upper = self.options.uppercase;
-            let count = Limits(upper.0, upper.1.min(total - self.options.lowercase)).pick();
+            let count = upper
+                .reserve(Limits(total, total), self.options.lowercase)
+                .pick();
             let mut letters = Vec::with_capacity(total);
             for index in 0..total {
                 let letter = rand::rng().random_range(b'a'..=b'z') as char;
@@ -237,8 +245,11 @@ impl Generator<'_> {
         if !options.uppercase.contains(upper) {
             return Err("Uppercase count is outside the selected range.");
         }
-        if letters.len() - upper < options.lowercase {
+        if letters.len() - upper < options.lowercase.0 {
             return Err("Too few lowercase letters.");
+        }
+        if letters.len() - upper > options.lowercase.1 {
+            return Err("Too many lowercase letters.");
         }
         self.check_positions(password, &letters)?;
         self.check_words(&letters, upper)

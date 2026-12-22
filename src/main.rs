@@ -59,6 +59,18 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
         use gtk::prelude::*;
         use tao::platform::unix::{EventLoopWindowTargetExtUnix, WindowExtUnix};
 
+        if let Some(screen) = WidgetExt::screen(window.gtk_window()) {
+            let provider = gtk::CssProvider::new();
+            provider
+                .load_from_data(include_bytes!("../ui/gtk.css"))
+                .map_err(|_| Failure::new("Could not load dropdown styles."))?;
+            gtk::StyleContext::add_provider_for_screen(
+                &screen,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+
         // Tao 0.34 puts an event box above the Wayland header, blocking its buttons.
         if events.is_wayland()
             && let Some(titlebar) = window.gtk_window().titlebar()

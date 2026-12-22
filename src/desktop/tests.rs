@@ -172,8 +172,8 @@ fn generation_uses_one_worker_and_preserves_last_valid_settings() {
     );
     app.handle(Message::Check(String::new()));
     assert_eq!(
-        app.platform.updates[2]["status"],
-        "Password length is outside the selected range."
+        app.platform.updates[2]["invalid"],
+        "Check a password is required."
     );
     app.platform.clipboard = Some(String::new());
     app.handle(Message::Copy);

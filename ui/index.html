@@ -43,9 +43,9 @@
       <hr>
       <label>Number position<select id="number_position"></select></label>
       <label>Special character position<select id="special_position"></select></label>
-      <label>Valid special characters<input id="symbols" autocomplete="off"></label>
+      <label>Valid special characters<input id="symbols" maxlength="256" autocomplete="off"></label>
       <hr>
-      <label>Passwords to generate<input id="count" inputmode="numeric"></label>
+      <label>Passwords to generate<input id="count" maxlength="5" inputmode="numeric"></label>
     </div>
     <button id="generate">Generate Passwords</button>
   </section>
@@ -61,12 +61,15 @@
   <section>
     <h2>Check a password</h2>
     <div class="row">
-      <input type="password" id="candidate" autocomplete="off" placeholder="Test against current settings" aria-label="Test against current settings">
+      <input type="password" id="candidate" maxlength="1024" autocomplete="off" placeholder="Test against current settings" aria-label="Test against current settings">
       <button id="check">Check</button>
     </div>
   </section>
 </main>
-<footer role="status"></footer>
+<footer>
+  <ul id="validation" role="alert" hidden></ul>
+  <div role="status" id="status"></div>
+</footer>
 <dialog id="about">
   <h1>Stingray Generate Password</h1>
   <p id="version"></p>

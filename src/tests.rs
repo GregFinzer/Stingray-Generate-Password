@@ -77,7 +77,7 @@ fn single_word(length: usize) -> Options {
         length: Limits(length, length),
         style: Style::AllWords,
         words: Limits(1, 1),
-        lowercase: 0,
+        lowercase: Limits(0, 1024),
         numbers: Limits(0, 0),
         specials: Limits(0, 0),
         symbols: String::new(),
@@ -128,7 +128,7 @@ fn invalid_settings_never_reach_generation() {
             ..defaults.clone()
         },
         Options {
-            lowercase: 1025,
+            lowercase: Limits(1025, 1024),
             ..defaults.clone()
         },
         Options {
@@ -165,7 +165,7 @@ fn optional_symbols_and_letterless_passwords() {
     assert_batch(&Options {
         style: Style::Unreadable,
         uppercase: Limits(0, 0),
-        lowercase: 0,
+        lowercase: Limits(0, 1024),
         length: Limits(3, 3),
         ..Options::default()
     });
@@ -177,7 +177,7 @@ fn centered_groups_share_one_gap() {
         style: Style::Unreadable,
         length: Limits(9, 9),
         uppercase: Limits(2, 2),
-        lowercase: 4,
+        lowercase: Limits(4, 1024),
         number_position: Position::Center,
         special_position: Position::Center,
         symbols: "!".into(),
@@ -317,4 +317,58 @@ fn startup_dialog_explains_shutdown_before_the_diagnostic_report() {
     ));
     assert!(report.contains("Current Operation: Starting application"));
     assert!(report.contains("Fatal Error: true"));
+}
+
+#[test]
+fn lowercase_maximum_applies_to_all_styles() {
+    for style in [
+        Style::Unreadable,
+        Style::PopularWords,
+        Style::AllWords,
+        Style::ReadableNonsense,
+    ] {
+        let options = Options {
+            style,
+            length: Limits(10, 20),
+            lowercase: Limits(8, 8),
+            words: Limits(2, 2),
+            ..Options::default()
+        };
+        assert_batch(&options);
+        let generator = Generator::new(&options, &DICTIONARY).unwrap();
+        assert_eq!(
+            generator.check("12AppleTigers!"),
+            Err("Too many lowercase letters.")
+        );
+        let impossible = Options {
+            uppercase: Limits(2, 2),
+            length: Limits(14, 14),
+            ..options
+        };
+        assert!(Generator::new(&impossible, &DICTIONARY).is_err());
+    }
+}
+
+#[test]
+fn legacy_lowercase_setting_and_validation_boundaries() {
+    let mut saved = serde_json::to_value(Options::default()).unwrap();
+    saved["lowercase"] = 3.into();
+    let mut options: Options = serde_json::from_value(saved).unwrap();
+    assert_eq!(options.lowercase, Limits(3, 1024));
+    options.symbols = "!".repeat(256);
+    options.count = 10000;
+    options.validate().unwrap();
+    options.symbols.push('!');
+    assert!(options.validate().is_err());
+    options.symbols.pop();
+    options.lowercase = Limits(0, 1025);
+    assert_eq!(
+        options.validate().unwrap_err(),
+        "Maximum Lowercase Letters must be between 0 and 1024."
+    );
+    options.lowercase = Limits(1, 0);
+    assert_eq!(
+        options.validate().unwrap_err(),
+        "Minimum Lowercase Letters must be less than or equal to the Maximum Lowercase Letters."
+    );
 }

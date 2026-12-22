@@ -29,13 +29,17 @@ impl Limits {
     }
 
     fn validate(self, label: &str, minimum: usize) -> Result<(), String> {
-        if self.0 < minimum || self.1 < minimum || self.0.max(self.1) > LENGTH_LIMIT {
-            return Err(format!(
-                "{label} must be between {minimum} and {LENGTH_LIMIT}."
-            ));
+        for (side, value) in [("Minimum", self.0), ("Maximum", self.1)] {
+            if !(minimum..=LENGTH_LIMIT).contains(&value) {
+                return Err(format!(
+                    "{side} {label} must be between {minimum} and {LENGTH_LIMIT}."
+                ));
+            }
         }
         if self.0 > self.1 {
-            return Err(format!("{label} maximum must be at least the minimum."));
+            return Err(format!(
+                "Minimum {label} must be less than or equal to the Maximum {label}."
+            ));
         }
         Ok(())
     }
@@ -47,13 +51,28 @@ pub(crate) struct Options {
     pub numbers: Limits,
     pub specials: Limits,
     pub uppercase: Limits,
-    pub lowercase: usize,
+    #[serde(deserialize_with = "read_lowercase")]
+    pub lowercase: Limits,
     pub words: Limits,
     pub symbols: String,
     pub count: usize,
     pub style: Style,
     pub number_position: Position,
     pub special_position: Position,
+}
+
+// Earlier settings stored only the minimum lowercase count.
+fn read_lowercase<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Limits, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lowercase {
+        Range(Limits),
+        Minimum(usize),
+    }
+    Ok(match Lowercase::deserialize(input)? {
+        Lowercase::Range(range) => range,
+        Lowercase::Minimum(min) => Limits(min, LENGTH_LIMIT),
+    })
 }
 
 impl Default for Options {
@@ -63,7 +82,7 @@ impl Default for Options {
             numbers: Limits(2, 2),
             specials: Limits(1, 1),
             uppercase: Limits(1, LENGTH_LIMIT),
-            lowercase: 1,
+            lowercase: Limits(1, LENGTH_LIMIT),
             words: Limits(2, 3),
             symbols: "@!$%+/=~".into(),
             count: 100,
@@ -91,15 +110,17 @@ impl Options {
                 "Passwords to generate must be between 1 and {BATCH_LIMIT}."
             ));
         }
-        Limits(self.lowercase, self.lowercase).validate("Minimum lowercase", 0)?;
         self.length.validate("Length", 1)?;
         self.numbers.validate("Numbers", 0)?;
-        self.specials.validate("Special characters", 0)?;
-        self.uppercase.validate("Uppercase letters", 0)?;
-        self.words
-            .validate("Words", usize::from(self.style != Style::Unreadable))?;
+        self.specials.validate("Special Characters", 0)?;
+        self.uppercase.validate("Uppercase Letters", 0)?;
+        self.lowercase.validate("Lowercase Letters", 0)?;
+        self.words.validate("Words", 1)?;
         if self.symbols.is_empty() && self.specials.0 > 0 {
             return Err("Enter valid special characters or set their minimum to zero.".into());
+        }
+        if self.symbols.encode_utf16().count() > 256 {
+            return Err("Valid special characters must be 256 characters or fewer.".into());
         }
         for symbol in self.symbols.chars() {
             if symbol.len_utf16() != 1 || !(symbol.is_punctuation() || symbol.is_symbol()) {
