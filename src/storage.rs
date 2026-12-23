@@ -34,7 +34,14 @@ impl Preferences {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
             result => result?,
         };
-        let preferences: Self = serde_json::from_reader(file)?;
+        let mut saved: serde_json::Value = serde_json::from_reader(file)?;
+        if let Some(options) = saved.get_mut("options").and_then(|v| v.as_object_mut())
+            && let Some(maximum) = options.remove("lowercase_max")
+            && let Some(minimum) = options.get_mut("lowercase")
+        {
+            *minimum = serde_json::json!([minimum, maximum]);
+        }
+        let preferences: Self = serde_json::from_value(saved)?;
         Generator::new(&preferences.options, dictionary)
             .map_err(|message| io::Error::new(io::ErrorKind::InvalidData, message))?;
         Ok(preferences)
@@ -46,7 +53,12 @@ impl Preferences {
         let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
         fs::create_dir_all(parent)?;
         let mut file = NamedTempFile::new_in(parent)?;
-        serde_json::to_writer_pretty(&mut file, self)?;
+        // Older releases require a scalar minimum and ignore the extra maximum.
+        // Keep the range representation for the WebView and diagnostics.
+        let mut saved = serde_json::to_value(self)?;
+        saved["options"]["lowercase"] = self.options.lowercase.0.into();
+        saved["options"]["lowercase_max"] = self.options.lowercase.1.into();
+        serde_json::to_writer_pretty(&mut file, &saved)?;
         file.as_file().sync_all()?;
         file.persist(path)?;
         Ok(())

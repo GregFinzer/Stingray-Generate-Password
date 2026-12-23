@@ -133,6 +133,29 @@ fn Should_Keep_The_Selected_Theme_When_Resetting_Settings() -> io::Result<()> {
     Ok(())
 }
 
+/// Opens preferences rewritten by an older standalone executable.
+#[test]
+fn Should_Start_Without_An_Error_After_A_Legacy_Save() -> io::Result<()> {
+    // Arrange
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("settings.json");
+    let mut legacy = json!(Preferences::default());
+    legacy["options"]["lowercase"] = 3.into();
+    std::fs::write(&path, serde_json::to_vec(&legacy)?)?;
+    let mut app = desktop(Some(path));
+
+    // Act
+    app.handle(Message::Ready);
+
+    // Assert
+    assert_eq!(app.platform.updates.len(), 1);
+    assert_eq!(
+        app.platform.updates[0]["preferences"]["options"]["lowercase"],
+        json!([3, 1024])
+    );
+    Ok(())
+}
+
 /// Verifies fallback to defaults and the close sequence after a save error.
 #[test]
 fn Should_Wait_For_Dismissal_After_A_Failed_Save() {

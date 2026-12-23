@@ -261,6 +261,36 @@ fn Should_Restore_Valid_Preferences_And_Reject_Bad_Files() -> io::Result<()> {
     Ok(())
 }
 
+/// Exercises the shared file across range-based and minimum-only builds.
+#[test]
+fn Should_Share_Lowercase_Settings_With_Older_Releases() -> io::Result<()> {
+    #[derive(serde::Deserialize)]
+    struct LegacyOptions {
+        lowercase: usize,
+    }
+
+    // Arrange
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("settings.json");
+    let mut prefs = Preferences::default();
+    prefs.options.lowercase = Limits(3, 12);
+    prefs.dark = true;
+    fs::write(&path, serde_json::to_vec(&prefs)?)?;
+
+    // Act
+    let migrated = Preferences::load(&path, &DICTIONARY)?;
+    migrated.save(&path)?;
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+    let legacy: LegacyOptions = serde_json::from_value(saved["options"].clone())?;
+    let restored = Preferences::load(&path, &DICTIONARY)?;
+
+    // Assert
+    assert_eq!(migrated, prefs);
+    assert_eq!(legacy.lowercase, 3);
+    assert_eq!(restored, prefs);
+    Ok(())
+}
+
 /// Checks the menu markup for both launch contexts.
 #[test]
 fn Should_Show_The_Test_Error_Menu_Only_In_RustRover() {
