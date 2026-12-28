@@ -46,7 +46,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id || github.run_id }}
       - if: github.ref == 'refs/heads/main'
         run: cp reports/target/coverage/coverage.svg target/site/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: target/site
