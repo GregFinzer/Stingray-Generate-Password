@@ -17,7 +17,7 @@ rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
-tao = "0.34"
+tao = "0.37.2"
 tempfile = "3"
 unicode_categories = "0.1"
 wry = "0.53"
@@ -33,3 +33,10 @@ strip = "none"
 
 [profile.release.package.stingray-generate-password]
 debug = "line-tables-only"
+
+[lints.clippy]
+cognitive_complexity = "warn"
+too_many_arguments = "warn"
+too_many_lines = "warn"
+excessive_nesting = "warn"
+type_complexity = "warn"

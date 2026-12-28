@@ -57,7 +57,7 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
     #[cfg(target_os = "linux")]
     {
         use gtk::prelude::*;
-        use tao::platform::unix::{EventLoopWindowTargetExtUnix, WindowExtUnix};
+        use tao::platform::unix::WindowExtUnix;
 
         if let Some(screen) = WidgetExt::screen(window.gtk_window()) {
             let provider = gtk::CssProvider::new();
@@ -69,14 +69,6 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
                 &provider,
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
-        }
-
-        // Tao 0.34 puts an event box above the Wayland header, blocking its buttons.
-        if events.is_wayland()
-            && let Some(titlebar) = window.gtk_window().titlebar()
-            && let Some(wrapper) = titlebar.downcast_ref::<gtk::EventBox>()
-        {
-            wrapper.set_above_child(false);
         }
     }
     if let Some(monitor) = window.current_monitor() {

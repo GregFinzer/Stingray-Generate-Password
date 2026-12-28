@@ -138,16 +138,12 @@ impl<'a> Generator<'a> {
                 .reserve(Limits(total, total), self.options.lowercase)
                 .pick();
             let mut letters = Vec::with_capacity(total);
-            for index in 0..total {
-                let letter = rand::rng().random_range(b'a'..=b'z') as char;
-                letters.push(if index < count {
-                    letter.to_ascii_uppercase()
-                } else {
-                    letter
-                });
+            for _ in 0..total {
+                letters.push(rand::rng().random_range(b'a'..=b'z'));
             }
+            letters[..count].make_ascii_uppercase();
             letters.shuffle(&mut rand::rng());
-            return letters.into_iter().collect();
+            return letters.into_iter().map(char::from).collect();
         }
         let mut letters = String::with_capacity(total);
         for remaining in (0..words).rev() {
