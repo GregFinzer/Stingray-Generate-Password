@@ -356,7 +356,7 @@ impl<P: Platform> Desktop<P> {
         self.log.record("Opening external link or logs");
         let path = match target {
             Target::Website => Some(PathBuf::from(REPOSITORY)),
-            Target::Help => Some(format!("{REPOSITORY}#stingray-generate-password").into()),
+            Target::Help => Some(PathBuf::from(env!("CARGO_PKG_HOMEPAGE"))),
             Target::License => Some(format!("{REPOSITORY}/blob/main/LICENSE").into()),
             Target::Issues => Some(format!("{REPOSITORY}/issues/new/choose").into()),
             Target::Logs => storage::log_dir(),

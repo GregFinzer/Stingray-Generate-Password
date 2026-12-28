@@ -50,4 +50,4 @@ jobs:
             *-tests.log
             target/coverage/html
             target/coverage/lcov.info
-            target/coverage/coverage.json
+            target/coverage/coverage.svg
