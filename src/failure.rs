@@ -49,13 +49,12 @@ pub(crate) fn catch_failure<T>(
     INSTALL.call_once(|| {
         let previous = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
-            if let Some(label) = LABEL.get() {
-                // Never include an arbitrary panic payload in a shareable report.
-                if let Some(location) = info.location() {
-                    CAPTURE.set(Some(Failure::capture(label.into(), location)));
-                }
-            } else {
-                previous(info);
+            let Some(label) = LABEL.get() else {
+                return previous(info);
+            };
+            // Never include an arbitrary panic payload in a shareable report.
+            if let Some(location) = info.location() {
+                CAPTURE.set(Some(Failure::capture(label.into(), location)));
             }
         }));
     });

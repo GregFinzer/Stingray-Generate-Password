@@ -1,28 +1,144 @@
-name: Rust coverage
-
-on: [push, pull_request]
-
+name: CI
+on:
+  push:
+    branches: [develop, qa, main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
-
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  coverage:
+  tests:
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: ${{ contains(fromJSON('["qa","main"]'), github.base_ref || github.ref_name) }}
+
+  quality:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Linux build and test dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev xvfb xauth
-          rustup component add llvm-tools-preview
-      - name: Test form validation
-        run: node --test --test-concurrency=2 ui/tests/*.test.js
-      - name: Test and enforce 90% line coverage
-        run: python3 scripts/coverage.py
-      - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: rust-coverage
-          path: |
-            target/coverage/html
-            target/coverage/lcov.info
+          persist-credentials: false
+      - run: cargo fmt --all -- --check
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
+
+  codeql:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: rust,javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          output: sarif-results
+      - name: Fail on CodeQL findings
+        run: jq -se '[.[].runs[].results[]?] | length == 0' sarif-results/*.sarif
+
+  gitleaks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  validate:
+    if: always()
+    needs: [tests, quality, codeql, gitleaks]
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a newer application version
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/revision.py --check "$BASE"
+
+  promote:
+    needs: validate
+    if: github.event_name == 'push' && github.ref_name != 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Open or reuse the next promotion PR
+        env:
+          GH_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ github.ref_name == 'develop' && 'qa' || 'main' }}
+        run: |
+          tip=$(gh api "repos/$GH_REPO/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
+          [[ "$tip" == "$GITHUB_SHA" ]] || exit 0
+          existing=$(gh pr list --base "$TARGET" --head "$GITHUB_REF_NAME" --json number --jq 'length')
+          if [[ "$existing" == 0 ]]; then
+            gh pr create --head "$GITHUB_REF_NAME" --base "$TARGET" \
+              --title "Merge $GITHUB_REF_NAME into $TARGET" \
+              --body "[Test results]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
+          fi
+
+  merge:
+    needs: validate
+    if: >-
+      github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.head_ref == 'develop' && github.base_ref == 'qa') ||
+       (github.head_ref == 'qa' && github.base_ref == 'main'))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Merge only the tested promotion
+        env:
+          GH_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for attempt in {1..120}; do
+            result=$(gh run list --workflow coverage.yml --event push --branch "$GITHUB_HEAD_REF" \
+              --commit "$HEAD_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
+            [[ -n "$result" ]] && break
+            sleep 15
+          done
+          test "$result" = success
+          gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"
+
+  release:
+    needs: validate
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

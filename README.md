@@ -6,6 +6,23 @@ Stingray Generate Password creates passwords locally on Windows, macOS and Linux
 
 **Readable Nonsense** is the default word style. It combines consonants or consonant pairs with vowels to make words you can sound out, such as `Fritalo` and `Brenosu`. Each word has 3–16 letters, starts with a capital and may end in a consonant. The generator rejects words found in its bundled English or popular word lists. Choose how many words to combine and where to put digits and symbols.
 
+## Pipelines
+
+[![Rust line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgregfinzer.github.io%2FStingray-Generate-Password%2Fcoverage.json)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush)
+[![Publish documentation](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml/badge.svg?branch=main)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml)
+
+| Branch | Build | Test results |
+| --- | --- | --- |
+| `develop` | [![develop build](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml/badge.svg?branch=develop&event=push)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Adevelop+event%3Apush) | [View develop results](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Adevelop+event%3Apush) |
+| `qa` | [![qa build](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml/badge.svg?branch=qa&event=push)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Aqa+event%3Apush) | [View qa results](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Aqa+event%3Apush) |
+| `main` | [![main build](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml/badge.svg?branch=main&event=push)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush) | [View main results](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush) |
+
+Open feature PRs against `develop`. The revision workflow increments the last number in the Cargo version when a PR opens. Promotions keep that version. Each CI run publishes a test summary and a downloadable `test-results` artifact.
+
+After validation, GitHub Actions promotes `develop` to `qa` and then `qa` to `main` through pull requests. QA adds Wayland tests to the native window, clipboard and form tests. Each release uses the application version as its tag and links to the successful QA run.
+
+[Pipeline setup and merge requirements](docs/Developer/Build-Test-And-Package.md#pipeline-setup)
+
 ## Screenshot
 
 ![Stingray Generate Password in dark mode with Readable Nonsense selected](docs/Images/Dark-Mode.png)
@@ -40,8 +57,6 @@ Choose the package for your OS and processor from [GitHub Releases](https://gith
 - **Linux** — Open a terminal in the download folder. Run `chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage` and then `./Stingray-Generate-Password-Linux-x86_64.AppImage`. Substitute `arm64` on ARM systems.
 
 ## AI Notice
-
-The following describes the intended merge policy. The checked-in workflows verify tests and coverage. This checkout does not include a Dependabot schedule or workflows for all the other checks.
 
 This is a vibe coded application in Rust.  These checks must pass before any pull request is merged.
 

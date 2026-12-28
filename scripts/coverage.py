@@ -46,3 +46,9 @@ lines = json.loads(output(cov, "export", "-summary-only", *args))["data"][0]["to
 print(f"Line coverage: {lines['covered']}/{lines['count']} ({lines['percent']:.2f}%)")
 if lines["covered"] * 100 < lines["count"] * 90:
     raise SystemExit("Line coverage is below 90%")
+
+# Shields endpoint served with the documentation for the main branch.
+(report / "coverage.json").write_text(json.dumps({
+    "schemaVersion": 1, "label": "coverage",
+    "message": f"{lines['percent']:.2f}%", "color": "brightgreen",
+}))

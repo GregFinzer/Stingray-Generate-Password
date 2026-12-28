@@ -235,6 +235,36 @@ impl Diagnostics {
             ),
         };
         let uptime = self.start.elapsed();
+        self.record(operation);
+        let environment = Self::environment(uptime, theme);
+        let execution = self.execution(operation, failure, fatal);
+        let activity = self
+            .events
+            .iter()
+            .skip(self.events.len().saturating_sub(MAX_ACTIVITIES));
+        let activity = activity.cloned().collect::<Vec<_>>().join("\n");
+        let logs = self.events.make_contiguous().join("\n");
+        format!(
+            "{environment}
+
+{execution}
+
+## Current Settings
+{settings}
+
+## Recent Application Activity (UTC)
+~~~text
+{activity}
+~~~
+
+## Recent Application Logs (UTC)
+~~~text
+{logs}
+~~~"
+        )
+    }
+
+    fn execution(&self, operation: &str, failure: &Failure, fatal: bool) -> String {
         let thread = failure.thread;
         let Failure {
             message,
@@ -247,7 +277,29 @@ impl Diagnostics {
         let time = Utc::now();
         let id = rand::random::<u64>();
         let is_ui = thread == self.ui_thread;
-        self.record(operation);
+        format!(
+            "## Execution Context
+~~~text
+Timestamp UTC: {time}
+Correlation ID: {id:016x}
+Current Operation: {operation}
+Thread: {thread:?}
+Is UI Thread: {is_ui}
+Fatal Error: {fatal}
+Failure: {message}
+Source File: {file}
+Line Number: {line}
+Column Number: {column}
+~~~
+
+## Stack Trace
+~~~text
+{stack}
+~~~"
+        )
+    }
+
+    fn environment(uptime: std::time::Duration, theme: &str) -> String {
         let version = env!("CARGO_PKG_VERSION");
         let os = System::long_os_version().unwrap_or_else(|| env::consts::OS.into());
         let arch = env::consts::ARCH;
@@ -267,12 +319,6 @@ impl Diagnostics {
         } else {
             "Release"
         };
-        let activity = self
-            .events
-            .iter()
-            .skip(self.events.len().saturating_sub(MAX_ACTIVITIES));
-        let activity = activity.cloned().collect::<Vec<_>>().join("\n");
-        let logs = self.events.make_contiguous().join("\n");
         format!(
             "## Application Information
 ~~~text
@@ -298,38 +344,6 @@ Process Working Set (bytes): {resident}
 Theme: {theme}
 Windowing Backend: Tao / Wry
 WebView: {backend}
-~~~
-
-## Execution Context
-~~~text
-Timestamp UTC: {time}
-Correlation ID: {id:016x}
-Current Operation: {operation}
-Thread: {thread:?}
-Is UI Thread: {is_ui}
-Fatal Error: {fatal}
-Failure: {message}
-Source File: {file}
-Line Number: {line}
-Column Number: {column}
-~~~
-
-## Stack Trace
-~~~text
-{stack}
-~~~
-
-## Current Settings
-{settings}
-
-## Recent Application Activity (UTC)
-~~~text
-{activity}
-~~~
-
-## Recent Application Logs (UTC)
-~~~text
-{logs}
 ~~~"
         )
     }

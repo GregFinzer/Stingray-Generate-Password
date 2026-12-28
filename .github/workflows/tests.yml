@@ -1,0 +1,53 @@
+name: Test suite
+on:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        required: true
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux build and display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev xvfb xauth weston
+          rustup component add llvm-tools-preview
+      - name: Unit tests, native WebView integration and UI smoke test
+        run: python3 scripts/coverage.py 2>&1 | tee rust-tests.log
+        shell: bash
+      - name: Version and release integration tests
+        run: bash scripts/test-pipeline.sh 2>&1 | tee pipeline-tests.log
+        shell: bash
+      - name: Form tests
+        run: node --test --test-concurrency=2 ui/tests/*.test.js 2>&1 | tee form-tests.log
+        shell: bash
+      - name: Wayland UI tests
+        if: inputs.full
+        run: bash scripts/wayland.sh 2>&1 | tee wayland-tests.log
+        shell: bash
+      - name: Publish test results
+        if: always()
+        run: |
+          for file in *-tests.log; do
+            echo "### $file"
+            echo '~~~'
+            grep -E 'test result:|Line coverage:|^# (tests|pass|fail)|^ℹ (tests|pass|fail)' "$file" || true
+            echo '~~~'
+          done >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            *-tests.log
+            target/coverage/html
+            target/coverage/lcov.info
+            target/coverage/coverage.json
