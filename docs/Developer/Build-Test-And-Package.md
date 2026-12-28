@@ -8,22 +8,22 @@ Run in Bash from the repository root after [installing the tools](Environment-Se
 cargo build --locked --release
 cargo fmt --all -- --check
 cargo test --locked
-node --test --test-concurrency=2 ui/tests/*.test.js
+bash scripts/test-pipeline.sh
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo audit
 ```
 
-On Linux, install Xvfb, xauth and Python 3, then run `rustup component add llvm-tools-preview` and `python3 scripts/coverage.py`. The script runs the ignored native window test under Xvfb and enforces 90% Rust line coverage. Inspect `target/coverage/html/index.html` and `target/coverage/lcov.info`.
+On Linux with Python 3.11 or later, run `rustup component add llvm-tools-preview` and `python3 scripts/coverage.py`. The script enforces 90% Rust line coverage outside the native UI entry point (`src/main.rs`) and test code. Inspect `target/coverage/html/index.html` and `target/coverage/lcov.info`.
 
-For the full UI suite, install Weston and run `bash scripts/wayland.sh` as well.
+CI skips UI tests. To check forms locally, run `node --test --test-concurrency=2 ui/tests/*.test.js`. For the Wayland test, install Weston and run `bash scripts/wayland.sh`.
 
 ## Pipeline setup
 
-1. Install the workflows on `main`, `qa` and `develop` before opening feature PRs. Enable GitHub Actions, code scanning, GitHub Pages and merge commits. Keep the promotion branches after merges.
-2. Set the repository Actions secret `PIPELINE_TOKEN` to a token scoped to this repository with Actions read, Contents write and Pull requests write. Include Workflows write for promotions that modify workflows. The token lets automated commits and PRs start the next checks. Configure the same secret for Dependabot if its PRs run the revision workflow under Dependabot restrictions.
-3. Require a pull request and the `validate` status check on all three branches. Require branches to be current before merging feature PRs into `develop`. Allow merge commits from `develop` into `qa` and from `qa` into `main`. Requiring those branches to include the downstream merge commits would prevent automatic promotion.
-4. Open feature PRs against `develop`. The revision workflow edits the package version in both Cargo files on same-repository branches. Fork authors must increment the revision themselves. If two PRs propose the same revision, update the second after the first merges. The validation job rejects stale versions.
-5. Review the CI run summary or download `test-results` for detailed logs and coverage. Each promotion requires a successful source push and validation of its proposed merge. A QA merge into `main` publishes a release using the exact Cargo version and links to the QA run. The first release includes the full commit history.
+1. Enable GitHub Actions, code scanning, GitHub Pages and merge commits on the repository.
+2. Set the Actions secret `PIPELINE_TOKEN` to a repository-scoped token with Contents write access so revision commits trigger CI. Configure the same secret for Dependabot if its PRs run under Dependabot restrictions.
+3. Require a pull request and the `validate` status check on `main`. Require branches to be current before merging.
+4. Open feature PRs against `main`. The revision workflow edits the package version in both Cargo files on same-repository branches. Fork authors must increment the revision themselves. If two PRs propose the same revision, update the second after the first merges. The validation job rejects stale versions.
+5. Review the CI run summary or download `test-results` for detailed logs and coverage. Use a merge commit to publish a release. Direct pushes without a merge commit, squash merges and rebases skip publication. Release notes link to the current CI run and include commits since the previous tag, or the full history for the first release.
 
 ## Produce release artifacts
 
@@ -35,7 +35,7 @@ Use the [platform commands](Getting-Started.md#package-the-application) on a mat
 | Mac | ZIP with the app bundle and a separate dSYM ZIP |
 | Linux | Executable AppImage |
 
-After a QA merge into `main`, CI builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
+After a merge into `main`, CI builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
 
 ## Preview and publish documentation
 

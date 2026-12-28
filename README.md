@@ -8,18 +8,16 @@ Stingray Generate Password creates passwords locally on Windows, macOS and Linux
 
 ## Pipelines
 
-[![Rust line coverage](https://gregfinzer.github.io/Stingray-Generate-Password/coverage.svg)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush)
+[![Rust unit coverage](https://gregfinzer.github.io/Stingray-Generate-Password/coverage.svg)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush)
 [![Publish documentation](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml/badge.svg?branch=main)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml)
 
 | Branch | Build | Test results |
 | --- | --- | --- |
-| `develop` | [![develop build](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml/badge.svg?branch=develop&event=push)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Adevelop+event%3Apush) | [View develop results](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Adevelop+event%3Apush) |
-| `qa` | [![qa build](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml/badge.svg?branch=qa&event=push)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Aqa+event%3Apush) | [View qa results](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Aqa+event%3Apush) |
 | `main` | [![main build](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml/badge.svg?branch=main&event=push)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush) | [View main results](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush) |
 
-Open feature PRs against `develop`. The revision workflow increments the last number in the Cargo version when a PR opens. Promotions keep that version. Each CI run publishes a test summary and a downloadable `test-results` artifact.
+Open feature PRs against `main`. The revision workflow increments the Cargo revision on same-repository branches. CI runs Rust unit tests and pipeline integration tests, then publishes a summary and a downloadable `test-results` artifact. UI tests are optional local checks.
 
-After validation, GitHub Actions promotes `develop` to `qa` and then `qa` to `main` through pull requests. QA adds Wayland tests to the native window, clipboard and form tests. Each release uses the application version as its tag and links to the successful QA run.
+Use a merge commit to publish a release. After validation and packaging on `main`, the release uses the application version as its tag and links to the CI run.
 
 [Pipeline setup and merge requirements](docs/Developer/Build-Test-And-Package.md#pipeline-setup)
 
@@ -62,7 +60,7 @@ This is a vibe coded application in Rust.  These checks must pass before any pul
 
 * cargo fmt is used to format the code according to Rust standards.
 * All unit tests must pass.
-* Minimum test coverage is 90%.
+* Rust unit tests must cover at least 90% of lines outside the native UI entry point (`src/main.rs`) and test code.
 * cargo clippy is used to ensure code quality.  It must pass before a PR is merged.
 * CodeQL is used as a security audit.
 * cargo audit is used as a security audit for dependencies.
