@@ -7,6 +7,7 @@ hooks:
   - scripts/docs_home.py
 theme:
   name: material
+  custom_dir: overrides
   features:
     - navigation.top
     - content.code.copy
