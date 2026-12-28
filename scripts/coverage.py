@@ -47,8 +47,16 @@ print(f"Line coverage: {lines['covered']}/{lines['count']} ({lines['percent']:.2
 if lines["covered"] * 100 < lines["count"] * 90:
     raise SystemExit("Line coverage is below 90%")
 
-# Shields endpoint served with the documentation for the main branch.
-(report / "coverage.json").write_text(json.dumps({
-    "schemaVersion": 1, "label": "coverage",
-    "message": f"{lines['percent']:.2f}%", "color": "brightgreen",
-}))
+# Publish the measured percentage directly as a GitHub Pages image.
+percent = f"{lines['percent']:.2f}%"
+(report / "coverage.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" width="130" height="20"
+    role="img" aria-label="Rust line coverage: {percent}">
+  <title>Rust line coverage: {percent}</title>
+  <rect width="130" height="20" rx="3" fill="#555"/>
+  <path fill="#167539" d="M68 0h59q3 0 3 3v14q0 3-3 3H68z"/>
+  <g fill="white" font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
+    <text x="34" y="14">coverage</text>
+    <text x="99" y="14">{percent}</text>
+  </g>
+</svg>
+""")

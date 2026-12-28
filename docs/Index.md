@@ -1,5 +1,7 @@
 # Stingray Generate Password Documentation
 
+**Repository: <https://github.com/GregFinzer/Stingray-Generate-Password>**
+
 ## Developer Documentation
 
 - [Architecture](Developer/Architecture.md)
