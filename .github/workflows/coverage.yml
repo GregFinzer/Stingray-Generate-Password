@@ -133,8 +133,13 @@ jobs:
           test "$result" = success
           gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"
 
-  release:
+  packages:
     needs: validate
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    uses: ./.github/workflows/build-releases.yml
+
+  release:
+    needs: packages
     if: github.event_name == 'push' && github.ref_name == 'main'
     runs-on: ubuntu-24.04
     permissions:
@@ -145,6 +150,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Stingray-Generate-Password-*
+          path: artifacts
+          merge-multiple: true
       - run: bash scripts/release.sh
         env:
           GH_TOKEN: ${{ github.token }}

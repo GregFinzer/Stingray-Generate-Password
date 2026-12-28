@@ -12,7 +12,7 @@ Open [About](About.md) to see the installed version and project links.
 
 ### Help
 
-Open the project README in your web browser.
+Open the [documentation home page](https://gregfinzer.github.io/Stingray-Generate-Password/) in your web browser.
 
 ![Red arrow pointing to Help](Images/Open-Help.png)
 

@@ -8,7 +8,7 @@ Stingray Generate Password creates passwords locally on Windows, macOS and Linux
 
 ## Pipelines
 
-[![Rust line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgregfinzer.github.io%2FStingray-Generate-Password%2Fcoverage.json)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush)
+[![Rust line coverage](https://gregfinzer.github.io/Stingray-Generate-Password/coverage.svg)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush)
 [![Publish documentation](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml/badge.svg?branch=main)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml)
 
 | Branch | Build | Test results |
