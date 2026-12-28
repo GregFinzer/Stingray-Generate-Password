@@ -8,18 +8,18 @@ Stingray Generate Password creates passwords locally on Windows, macOS and Linux
 
 ## Screenshot
 
-![Stingray Generate Password in dark mode with Readable Nonsense selected](Documentation/Images/Dark-Mode.png)
+![Stingray Generate Password in dark mode with Readable Nonsense selected](docs/Images/Dark-Mode.png)
 
 ## Top Features
 
-- [Choose Readable Nonsense, Popular Words, All Words or Unreadable](Documentation/User/Main-Page.md#word-style)
-- [Set minimum and maximum lengths and character counts](Documentation/User/Main-Page.md#minimum-length)
-- [Choose where digits and symbols appear](Documentation/User/Main-Page.md#number-position)
-- [Limit special characters to those a site accepts](Documentation/User/Main-Page.md#valid-special-characters)
-- [Generate up to 10,000 passwords at once](Documentation/User/Main-Page.md#passwords-to-generate)
-- [Copy the entire batch](Documentation/User/Main-Page.md#copy-all)
-- [Check a password against the current rules](Documentation/User/Main-Page.md#check)
-- [Switch between light and dark themes](Documentation/User/Themes.md)
+- [Choose Readable Nonsense, Popular Words, All Words or Unreadable](docs/User/Main-Page.md#word-style)
+- [Set minimum and maximum lengths and character counts](docs/User/Main-Page.md#minimum-length)
+- [Choose where digits and symbols appear](docs/User/Main-Page.md#number-position)
+- [Limit special characters to those a site accepts](docs/User/Main-Page.md#valid-special-characters)
+- [Generate up to 10,000 passwords at once](docs/User/Main-Page.md#passwords-to-generate)
+- [Copy the entire batch](docs/User/Main-Page.md#copy-all)
+- [Check a password against the current rules](docs/User/Main-Page.md#check)
+- [Switch between light and dark themes](docs/User/Themes.md)
 
 [**Full Documentation**](https://gregfinzer.github.io/Stingray-Generate-Password/)
 
@@ -33,7 +33,7 @@ The project does not publish tested minimum OS, disk or RAM requirements. The fo
 
 ## Installation
 
-Choose the package for your OS and processor from [GitHub Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases). If no release is available, download the corresponding artifact from a successful [Build releases run](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml) and extract the outer archive, or [build from source](Documentation/Developer/Getting-Started.md).
+Choose the package for your OS and processor from [GitHub Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases). If no release is available, download the corresponding artifact from a successful [Build releases run](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml) and extract the outer archive, or [build from source](docs/Developer/Getting-Started.md).
 
 - **Windows** — Extract the Windows ZIP into a folder you can write to. Double-click `Stingray Generate Password.exe`.
 - **Mac** — Extract the Mac ZIP, move `Stingray Generate Password.app` into Applications and open it. Choose arm64 for Apple silicon or x86_64 for Intel. The packaging script uses ad hoc signing, so macOS may block the first launch.
@@ -95,9 +95,9 @@ The default file uses inclusive minimum and maximum pairs. For compatibility, lo
 
 ## Development
 
-- [Architecture](Documentation/Developer/Architecture.md)
-- [Environment Setup](Documentation/Developer/Environment-Setup.md)
-- [Getting Started](Documentation/Developer/Getting-Started.md)
-- [Build, Test and Package](Documentation/Developer/Build-Test-And-Package.md)
+- [Architecture](docs/Developer/Architecture.md)
+- [Environment Setup](docs/Developer/Environment-Setup.md)
+- [Getting Started](docs/Developer/Getting-Started.md)
+- [Build, Test and Package](docs/Developer/Build-Test-And-Package.md)
 - [License](LICENSE)
 - [**Full Documentation**](https://gregfinzer.github.io/Stingray-Generate-Password/)

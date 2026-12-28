@@ -1,7 +1,7 @@
 site_name: Stingray Generate Password
 site_url: https://gregfinzer.github.io/Stingray-Generate-Password/
 repo_url: https://github.com/GregFinzer/Stingray-Generate-Password
-docs_dir: Documentation
+docs_dir: docs
 site_dir: target/site
 hooks:
   - scripts/docs_home.py

@@ -32,7 +32,7 @@ Follow [Environment Setup](Environment-Setup.md) first. Open the directory conta
 | `scripts/` | Coverage and documentation helpers |
 | `packaging/`, `build-windows-gnu.ps1` | Release script, platform metadata and alternate Windows build |
 | `.github/workflows/` | Coverage, release artifacts and Pages deployment |
-| `Documentation/` | User and developer guides and their screenshots |
+| `docs/` | User and developer guides and their screenshots |
 | `target/`, `artifacts/` | Generated builds, coverage reports and distributable packages |
 
 ## Platform notes

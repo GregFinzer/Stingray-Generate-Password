@@ -37,4 +37,4 @@ python -m mkdocs build --strict
 python -m mkdocs serve
 ```
 
-Open the local URL printed by MkDocs. The site uses `Documentation/Index.md` as its home page. Keep navigation in `mkdocs.yml` aligned with the index. In repository **Settings → Pages**, select **GitHub Actions** as the source. A push to `main`, including a merged pull request, builds and deploys the site. Use the manual workflow to redeploy.
+Open the local URL printed by MkDocs. The site uses `docs/Index.md` as its home page. Keep navigation in `mkdocs.yml` aligned with the index. In repository **Settings → Pages**, select **GitHub Actions** as the source. A push to `main`, including a merged pull request, builds and deploys the site. Use the manual workflow to redeploy.
