@@ -224,14 +224,7 @@ impl<P: Platform> Desktop<P> {
                 self.log.record("Settings edited");
                 self.current = options;
             }
-            Reset => {
-                self.log.record("Reset settings");
-                self.current = Options::default();
-                self.preferences.options = self.current.clone();
-                self.send(
-                    json!({"preferences":self.preferences,"status":"Default settings restored."}),
-                );
-            }
+            Reset => self.reset(),
             Generate => self.generate(),
             Generated(result) => self.finish(result),
             Check(candidate) => self.check(&candidate),
@@ -261,6 +254,13 @@ impl<P: Platform> Desktop<P> {
             self.platform.set_theme(theme);
         }
         false
+    }
+
+    fn reset(&mut self) {
+        self.log.record("Reset settings");
+        self.current = Options::default();
+        self.preferences.options = self.current.clone();
+        self.send(json!({"preferences":self.preferences,"status":"Default settings restored."}));
     }
 
     fn generate(&mut self) {

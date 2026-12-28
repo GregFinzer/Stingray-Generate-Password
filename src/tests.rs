@@ -67,6 +67,9 @@ fn Should_Identify_The_Failed_Dictionary_Password_Rule() {
         ..Options::default()
     };
     let generator = Generator::new(&options, &DICTIONARY).unwrap();
+    let length = Err("Password length is outside the selected range.");
+    let numbers = Err("Number count is outside the selected range.");
+    let symbols = Err("Special character count is outside the selected range.");
     let cases = [
         ("12AppleTiger!", Ok(())),
         (
@@ -86,27 +89,12 @@ fn Should_Identify_The_Failed_Dictionary_Password_Rule() {
             "12AppleQqqqq!",
             Err("A word does not match the selected word style."),
         ),
-        (
-            "12AppleTiger",
-            Err("Special character count is outside the selected range."),
-        ),
-        (
-            "12AppleTiger!!",
-            Err("Special character count is outside the selected range."),
-        ),
-        (
-            "1AppleTiger!",
-            Err("Number count is outside the selected range."),
-        ),
-        (
-            "123AppleTiger!",
-            Err("Number count is outside the selected range."),
-        ),
-        ("", Err("Password length is outside the selected range.")),
-        (
-            "12AppleTigerAppleTiger!",
-            Err("Password length is outside the selected range."),
-        ),
+        ("12AppleTiger", symbols),
+        ("12AppleTiger!!", symbols),
+        ("1AppleTiger!", numbers),
+        ("123AppleTiger!", numbers),
+        ("", length),
+        ("12AppleTigerAppleTiger!", length),
         (
             "12AppleTigerCatDog!",
             Err("Word count is outside the selected range."),
@@ -323,16 +311,21 @@ fn Should_Allow_Wayland_Titlebar_Button_Clicks() {
 
     // Act
     let window = crate::window(&events).unwrap();
-    let titlebar = window.gtk_window().titlebar().expect("Wayland title bar");
+    // GTK creates its default client-side title bar when the window is shown.
+    let native = window.gtk_window();
+    native.show();
+    let mut header = None;
+    native.forall(|child| {
+        if let Some(bar) = child.downcast_ref::<gtk::HeaderBar>() {
+            header = Some(bar.clone());
+        }
+    });
 
     // Assert
     assert!(events.is_wayland());
-    if let Some(wrapper) = titlebar.downcast_ref::<gtk::EventBox>() {
-        assert!(
-            !wrapper.is_above_child(),
-            "Title bar intercepts button clicks"
-        );
-    }
+    let header = header.expect("Wayland title bar");
+    assert!(header.is_visible() && header.is_sensitive());
+    assert!(header.shows_close_button());
 }
 
 /// Checks specific validation messages for readable nonsense candidates.

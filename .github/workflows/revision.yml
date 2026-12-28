@@ -1,0 +1,28 @@
+name: Increment revision
+on:
+  pull_request_target:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  revision:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(fromJSON('["main","qa","develop"]'), github.head_ref)
+    runs-on: ubuntu-24.04
+    steps:
+      # Only run the trusted base script. Read PR manifests as blobs.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          token: ${{ secrets.PIPELINE_TOKEN }}
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.number }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags origin "refs/pull/$PR/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          python3 scripts/revision.py --update "$BASE" "$HEAD_SHA" "$GITHUB_HEAD_REF"

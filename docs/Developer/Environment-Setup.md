@@ -23,7 +23,7 @@ Install the packages for one distribution. They include Git, the compiler, GTK 3
 
 ```bash
 sudo apt update
-sudo apt install git curl build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev squashfs-tools python3 xvfb xauth
+sudo apt install git curl build-essential pkg-config libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev squashfs-tools python3 xvfb xauth weston
 ```
 
 Download the [VS Code .deb](https://code.visualstudio.com/download) and run `sudo apt install ./code_*.deb` from its folder.
@@ -31,7 +31,7 @@ Download the [VS Code .deb](https://code.visualstudio.com/download) and run `sud
 ### Fedora and Red Hat distributions
 
 ```bash
-sudo dnf install git curl gcc gcc-c++ make pkgconf-pkg-config gtk3-devel webkit2gtk4.1-devel libxdo-devel squashfs-tools python3
+sudo dnf install git curl gcc gcc-c++ make pkgconf-pkg-config dbus-devel gtk3-devel webkit2gtk4.1-devel libxdo-devel squashfs-tools python3
 ```
 
 Download the [VS Code RPM](https://code.visualstudio.com/download) and run `sudo dnf install ./code-*.rpm`. Package availability depends on the release. If needed, use `dnf provides '*/xdo.h'` to find the development package in your enabled repositories.
