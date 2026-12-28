@@ -47,7 +47,7 @@ flowchart TD
     Nav --> File[File menu] --> Exit[Exit]
     Nav --> Help[Help menu]
     Help --> About[About dialog] --> Links[Version, license, website and OK]
-    Help --> Support[README and log folder]
+    Help --> Support[Documentation and log folder]
     Main --> Header[Dark mode and reset]
     Main --> Settings[Password settings]
     Settings --> Rules[Style, six ranges, positions, symbols and count]

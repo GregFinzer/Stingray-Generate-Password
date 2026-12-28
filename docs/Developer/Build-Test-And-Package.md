@@ -35,7 +35,7 @@ Use the [platform commands](Getting-Started.md#package-the-application) on a mat
 | Mac | ZIP with the app bundle and a separate dSYM ZIP |
 | Linux | Executable AppImage |
 
-For all six builds, select **Actions → Build releases → Run workflow** on GitHub. The workflow uploads build artifacts. The automatic release contains notes. Attach the packages separately. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
+After a QA merge into `main`, CI builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
 
 ## Preview and publish documentation
 
