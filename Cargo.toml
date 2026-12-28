@@ -20,7 +20,7 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 tao = "0.37.2"
 tempfile = "3"
 unicode_categories = "0.1"
-wry = "0.53"
+wry = "0.57"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
