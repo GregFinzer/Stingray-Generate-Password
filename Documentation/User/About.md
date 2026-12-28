@@ -1,7 +1,23 @@
-# Find the application version
+# About
 
-Choose **Help → About**. Read the version below the application name. Include this number when reporting unexpected behavior. The dialog also links to the [license](License.md) and [website](Website.md).
+Choose **Help → About** to see the application name and version.
 
-![Find the application version. The red arrow marks the control.](Images/About.png)
+## About Actions
 
-[All features](Index.md)
+### License
+
+Open the MIT license on GitHub.
+
+![Red arrow pointing to License](Images/License.png)
+
+### Website
+
+Open the project repository in your browser.
+
+![Red arrow pointing to Website](Images/Website.png)
+
+### OK
+
+Close About and return to the main page.
+
+![Red arrow pointing to OK](Images/Close-About.png)

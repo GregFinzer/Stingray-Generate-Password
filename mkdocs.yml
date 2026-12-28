@@ -1,0 +1,38 @@
+site_name: Stingray Generate Password
+site_url: https://gregfinzer.github.io/Stingray-Generate-Password/
+repo_url: https://github.com/GregFinzer/Stingray-Generate-Password
+docs_dir: Documentation
+site_dir: target/site
+hooks:
+  - scripts/docs_home.py
+theme:
+  name: material
+  features:
+    - navigation.top
+    - content.code.copy
+markdown_extensions:
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+nav:
+  - Home: index.md
+  - Developer Documentation:
+      - Architecture: Developer/Architecture.md
+      - Environment Setup: Developer/Environment-Setup.md
+      - Getting Started: Developer/Getting-Started.md
+      - License: https://github.com/GregFinzer/Stingray-Generate-Password/blob/main/LICENSE
+      - Build, Test and Package: Developer/Build-Test-And-Package.md
+  - User Documentation:
+      - Generate and check passwords:
+          - Main Page: User/Main-Page.md
+          - Themes: User/Themes.md
+      - Menus and information:
+          - File Menu: User/File-Menu.md
+          - Help Menu: User/Help-Menu.md
+          - About: User/About.md
+      - Troubleshooting:
+          - Error Dialog: User/Error-Dialog.md
+          - Save Error Report: User/Save-Error-Report.md
+          - Startup Error: User/Startup-Error.md
