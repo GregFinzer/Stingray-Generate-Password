@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       # Only run the trusted base script. Read PR manifests as blobs.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           token: ${{ secrets.PIPELINE_TOKEN }}
