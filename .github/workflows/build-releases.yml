@@ -36,7 +36,7 @@ jobs:
         run: rustup target add ${{ matrix.extra }}
       - shell: bash
         run: bash packaging/build-releases.sh ${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Stingray-Generate-Password-${{ matrix.target }}
           path: artifacts/*
