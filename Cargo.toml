@@ -1,6 +1,6 @@
 [package]
 name = "stingray-generate-password"
-version = "1.0.5"
+version = "1.0.6"
 edition = "2024"
 repository = "https://github.com/GregFinzer/Stingray-Generate-Password"
 homepage = "https://gregfinzer.github.io/Stingray-Generate-Password/"
