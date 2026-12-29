@@ -15,9 +15,9 @@ contents:
     file_info:
       mode: 0755
   - src: packaging/stingray-generate-password.desktop
-    dst: /usr/share/applications/io.github.GregFinzer.StingrayGeneratePassword.Native.desktop
+    dst: /usr/share/applications/io.github.GregFinzer.StingrayGeneratePassword.Installed.desktop
   - src: assets/Icon.png
-    dst: /usr/share/icons/hicolor/512x512/apps/io.github.GregFinzer.StingrayGeneratePassword.Native.png
+    dst: /usr/share/icons/hicolor/512x512/apps/io.github.GregFinzer.StingrayGeneratePassword.Installed.png
   - src: LICENSE
     dst: /usr/share/licenses/stingray-generate-password/LICENSE
 

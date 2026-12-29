@@ -1,12 +1,13 @@
 [package]
 name = "stingray-generate-password"
-version = "1.0.12"
+version = "1.0.13"
 edition = "2024"
 repository = "https://github.com/GregFinzer/Stingray-Generate-Password"
 homepage = "https://gregfinzer.github.io/Stingray-Generate-Password/"
 license = "MIT"
 
 [dependencies]
+base64 = "0.22"
 chrono = "0.4"
 dirs = "6"
 flate2 = "1"
