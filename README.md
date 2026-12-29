@@ -8,8 +8,11 @@ Stingray Generate Password creates passwords locally on Windows, macOS and Linux
 
 ## Pipelines
 
+[Repository](https://github.com/GregFinzer/Stingray-Generate-Password) · [Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases)
+
 [![Rust unit coverage](https://gregfinzer.github.io/Stingray-Generate-Password/coverage.svg)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush)
-[![Publish documentation](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml/badge.svg?branch=main)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml)
+[![Publish documentation](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml/badge.svg?branch=main&event=workflow_run)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml)
+[![Build releases](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml/badge.svg?branch=main&event=workflow_run)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml)
 
 | Branch | Build | Test results |
 | --- | --- | --- |
@@ -17,7 +20,7 @@ Stingray Generate Password creates passwords locally on Windows, macOS and Linux
 
 Open feature PRs against `main`. The revision workflow increments the Cargo revision on same-repository branches. CI runs Rust unit tests and pipeline integration tests, then publishes a summary and a downloadable `test-results` artifact. UI tests are optional local checks.
 
-Use a merge commit to publish a release. After validation and packaging on `main`, the release uses the application version as its tag and links to the CI run.
+The main build badge tracks CI validation. Once it passes, GitHub Pages publishes the documentation and measured Rust line coverage while a separate workflow builds the packages. Use a merge commit to publish a release tagged with the application version.
 
 [Pipeline setup and merge requirements](docs/Developer/Build-Test-And-Package.md#pipeline-setup)
 

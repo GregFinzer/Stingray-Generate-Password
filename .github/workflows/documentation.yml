@@ -34,7 +34,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r scripts/docs-requirements.txt
-      - run: python -m mkdocs build --strict
+      - name: Build documentation and verify the home page
+        run: |
+          python -m mkdocs build --strict
+          grep -Fq 'Repository: <a href="https://github.com/GregFinzer/Stingray-Generate-Password"' target/site/index.html
       - uses: actions/download-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
@@ -42,8 +45,11 @@ jobs:
           path: reports
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id || github.run_id }}
-      - if: github.ref == 'refs/heads/main'
-        run: cp reports/target/coverage/coverage.svg target/site/
+      - name: Publish the measured coverage badge
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cp reports/target/coverage/coverage.svg target/site/
+          grep -Eq '<title>Rust unit coverage: [0-9]+[.][0-9]+%</title>' target/site/coverage.svg
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
