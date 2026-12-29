@@ -44,9 +44,10 @@ package_linux() {
 
     mkdir "$app"
     cp "$release/$binary" "$app/"
-    cp "packaging/$binary.desktop" "$app/"
-    cp assets/Icon.png "$app/$binary.png"
-    ln -s "$binary.png" "$app/.DirIcon"
+    local app_id=io.github.GregFinzer.StingrayGeneratePassword.Native
+    cp "packaging/$binary.desktop" "$app/$app_id.desktop"
+    cp assets/Icon.png "$app/$app_id.png"
+    ln -s "$app_id.png" "$app/.DirIcon"
     ln -s "$binary" "$app/AppRun"
     mksquashfs "$app" "$package" -offset "$(stat -c %s "$runtime")" \
         -comp zstd -noappend -all-root -no-progress

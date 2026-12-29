@@ -307,6 +307,7 @@ fn Should_Allow_Wayland_Titlebar_Button_Clicks() {
 
     let events = tao::event_loop::EventLoopBuilder::with_user_event()
         .with_any_thread(true)
+        .with_app_id(crate::linux_identity::NATIVE_ID)
         .build();
 
     // Act
@@ -323,6 +324,11 @@ fn Should_Allow_Wayland_Titlebar_Button_Clicks() {
 
     // Assert
     assert!(events.is_wayland());
+    assert_eq!(
+        native.application().unwrap().application_id().as_deref(),
+        Some(crate::linux_identity::NATIVE_ID)
+    );
+    assert!(native.icon().is_some());
     let header = header.expect("Wayland title bar");
     assert!(header.is_visible() && header.is_sensitive());
     assert!(header.shows_close_button());

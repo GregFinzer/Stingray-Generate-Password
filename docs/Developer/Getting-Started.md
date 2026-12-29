@@ -39,7 +39,7 @@ Follow [Environment Setup](Environment-Setup.md) first. Open the directory conta
 
 - **Windows** uses WebView2. Release jobs use MSVC. Run packaging commands in Git Bash.
 - **Mac** uses system WebKit. The package includes an ad hoc signature. Distribution signing and notarization are separate tasks.
-- **Linux** uses GTK 3 and WebKitGTK 4.1. Run the application in a graphical session. The AppImage relies on host libraries.
+- **Linux** uses GTK 3 and WebKitGTK 4.1. Run the application in a graphical session. The AppImage relies on host libraries. Native builds and AppImages use the desktop ID `io.github.GregFinzer.StingrayGeneratePassword.Native`. When no matching desktop integration is installed, the app creates a hidden, per-user desktop entry and an icon under `$XDG_DATA_HOME` (normally `~/.local/share`), so Wayland compositors such as KWin can resolve the application icon. It preserves existing launchers. Flatpak uses its exported desktop entry instead.
 
 ## Build, run and check in either editor
 
