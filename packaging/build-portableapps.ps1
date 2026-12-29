@@ -15,14 +15,36 @@ if (!$DownloadToolsOnly) {
     if (!(Test-Path $binary)) { throw "Build $triple with packaging/build-releases.sh first." }
 }
 $tools = New-Item -ItemType Directory -Force $ToolsDirectory
+
+function Get-SourceForgeDirectLink($mirrorPage, $releasePage, $relativePath) {
+    # The "Problems Downloading?" dialog exposes a fresh, tokenized direct link.
+    # Request HTML here deliberately; do not execute or trust anything from the page.
+    $response = Invoke-WebRequest -Uri $mirrorPage -TimeoutSec 30 -Headers @{
+        'X-Requested-With' = 'XMLHttpRequest'
+        'Referer' = $releasePage
+    }
+    $prefix = "https://downloads.sourceforge.net/$relativePath"
+    foreach ($match in [regex]::Matches($response.Content, '(?i)\bhref\s*=\s*["''](?<url>[^"'']+)["'']')) {
+        $candidate = [System.Net.WebUtility]::HtmlDecode($match.Groups['url'].Value)
+        if ($candidate.StartsWith("${prefix}?", [StringComparison]::Ordinal) -and
+            ([uri]$candidate).Query -match '(?:\?|&)ts=.+') {
+            return $candidate
+        }
+    }
+    throw "SourceForge did not provide a direct link for the expected release"
+}
+
 function Get-VerifiedTool($name, $version, $directory, $sha256) {
     $filename = "${name}_$version.paf.exe"
     $download = Join-Path $tools.FullName $filename
     $partial = "$download.partial"
     $relativePath = "project/portableapps/$directory/$filename"
+    $releasePage = "https://sourceforge.net/projects/portableapps/files/$directory/$filename/download"
+    $mirrorPage = "https://sourceforge.net/settings/mirror_choices?projectname=portableapps&filename=$directory/$filename&selected=pilotfiber"
     $urls = @(
         "https://downloads.sourceforge.net/$relativePath",
-        "https://sourceforge.net/projects/portableapps/files/$directory/$filename/download",
+        $releasePage,
+        $mirrorPage,
         "https://master.dl.sourceforge.net/$relativePath",
         "https://pilotfiber.dl.sourceforge.net/$relativePath",
         "https://netix.dl.sourceforge.net/$relativePath"
@@ -31,16 +53,28 @@ function Get-VerifiedTool($name, $version, $directory, $sha256) {
     $verified = (Test-Path -LiteralPath $download -PathType Leaf) -and
         ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -eq $sha256)
     if (!$verified) {
-        $curl = (Get-Command $(if ($IsWindows) { "curl.exe" } else { "curl" }) -CommandType Application).Source
+        # Hosted Windows runners contain both the system and Git copies of curl.exe.
+        # Select a single executable rather than expanding all matching .Source paths.
+        $curlName = if ($IsWindows) { "curl.exe" } else { "curl" }
+        $curl = (Get-Command -Name $curlName -CommandType Application | Select-Object -First 1).Source
+        if (!$curl) { throw "Could not locate $curlName" }
+        Write-Host "Using curl executable: $curl"
         foreach ($url in $urls) {
             try {
                 Write-Host "Downloading $filename from $url"
+                $downloadUrl = $url
+                $refererArgs = @()
+                if ($url -eq $mirrorPage) {
+                    $downloadUrl = Get-SourceForgeDirectLink $mirrorPage $releasePage $relativePath
+                    $refererArgs = @('--referer', $releasePage)
+                    Write-Host "Following the fresh SourceForge direct-download link"
+                }
                 # SourceForge returns an HTML interstitial to browser-like user agents (PowerShell #24425).
                 # Use curl's normal command-line user agent and follow HTTPS redirects.
                 $transfer = & $curl --disable --fail --location --silent --show-error `
                     --proto '=https' --proto-redir '=https' --max-redirs 10 `
                     --connect-timeout 20 --max-time 120 --output $partial `
-                    --write-out 'HTTP %{http_code}; content type %{content_type}; %{size_download} bytes' $url
+                    --write-out 'HTTP %{http_code}; content type %{content_type}; %{size_download} bytes' @refererArgs $downloadUrl
                 $curlExit = $LASTEXITCODE
                 Write-Host $transfer
                 if ($curlExit -ne 0) { throw "curl exited with code $curlExit" }
