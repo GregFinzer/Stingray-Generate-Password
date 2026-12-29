@@ -1,22 +1,29 @@
+[CmdletBinding(DefaultParameterSetName = "Build")]
 param(
-    [Parameter(Mandatory)][ValidateSet("x86_64", "arm64")][string]$Architecture,
+    [Parameter(Mandatory, ParameterSetName = "Build")][ValidateSet("x86_64", "arm64")][string]$Architecture,
+    [Parameter(Mandatory, ParameterSetName = "Download")][switch]$DownloadToolsOnly,
     [string]$ToolsDirectory = "$PSScriptRoot/../target/portableapps-tools"
 )
 $ErrorActionPreference = "Stop"
 Set-Location "$PSScriptRoot/.."
 $root = (Get-Location).Path
-$version = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
-if (!$version) { throw "Missing Cargo package version" }
-$triple = if ($Architecture -eq "arm64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
-$binary = "$root/target/$triple/release/stingray-generate-password.exe"
-if (!(Test-Path $binary)) { throw "Build $triple with packaging/build-releases.sh first." }
+if (!$DownloadToolsOnly) {
+    $version = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
+    if (!$version) { throw "Missing Cargo package version" }
+    $triple = if ($Architecture -eq "arm64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
+    $binary = "$root/target/$triple/release/stingray-generate-password.exe"
+    if (!(Test-Path $binary)) { throw "Build $triple with packaging/build-releases.sh first." }
+}
 $tools = New-Item -ItemType Directory -Force $ToolsDirectory
-function Install-Tool($name, $version, $directory, $executable, $sha256) {
+function Get-VerifiedTool($name, $version, $directory, $sha256) {
     $filename = "${name}_$version.paf.exe"
     $download = Join-Path $tools.FullName $filename
+    $partial = "$download.partial"
     $relativePath = "project/portableapps/$directory/$filename"
     $urls = @(
         "https://downloads.sourceforge.net/$relativePath",
+        "https://sourceforge.net/projects/portableapps/files/$directory/$filename/download",
+        "https://master.dl.sourceforge.net/$relativePath",
         "https://pilotfiber.dl.sourceforge.net/$relativePath",
         "https://netix.dl.sourceforge.net/$relativePath"
     )
@@ -24,27 +31,42 @@ function Install-Tool($name, $version, $directory, $executable, $sha256) {
     $verified = (Test-Path -LiteralPath $download -PathType Leaf) -and
         ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -eq $sha256)
     if (!$verified) {
+        $curl = (Get-Command $(if ($IsWindows) { "curl.exe" } else { "curl" }) -CommandType Application).Source
         foreach ($url in $urls) {
             try {
                 Write-Host "Downloading $filename from $url"
-                Invoke-WebRequest -Uri $url -OutFile $download -TimeoutSec 120
-                $actualHash = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
+                # SourceForge returns an HTML interstitial to browser-like user agents (PowerShell #24425).
+                # Use curl's normal command-line user agent and follow HTTPS redirects.
+                $transfer = & $curl --disable --fail --location --silent --show-error `
+                    --proto '=https' --proto-redir '=https' --max-redirs 10 `
+                    --connect-timeout 20 --max-time 120 --output $partial `
+                    --write-out 'HTTP %{http_code}; content type %{content_type}; %{size_download} bytes' $url
+                $curlExit = $LASTEXITCODE
+                Write-Host $transfer
+                if ($curlExit -ne 0) { throw "curl exited with code $curlExit" }
+                $actualHash = (Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash
                 if ($actualHash -ne $sha256) {
                     throw "SHA-256 mismatch: expected $sha256, received $actualHash"
                 }
+                Move-Item -LiteralPath $partial -Destination $download -Force
                 $verified = $true
                 break
             } catch {
                 Write-Warning "Download verification failed for ${url}: $_"
-                Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue
+            } finally {
+                Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
             }
         }
     }
     if (!$verified) { throw "Unable to obtain a SHA-256-verified copy of $filename" }
     Write-Host "Verified SHA-256 for $filename"
+    return $download
+}
 
+function Install-Tool($download, $executable) {
     # Install from the verified archive every time instead of trusting a stale tool executable.
-    $destination = Join-Path $tools.FullName "${name}_$version"
+    $name = (Get-Item -LiteralPath $download).Name -replace '\.paf\.exe$', ''
+    $destination = Join-Path $tools.FullName $name
     $exe = Join-Path $destination $executable
     if (Test-Path -LiteralPath $destination) {
         Remove-Item -LiteralPath $destination -Recurse -Force
@@ -54,8 +76,11 @@ function Install-Tool($name, $version, $directory, $executable, $sha256) {
     return $exe
 }
 # SHA-256 values published on the corresponding PortableApps.com SourceForge download pages.
-$launcher = Install-Tool "PortableApps.comLauncher" "2.2.9" "PortableApps.com%20Launcher" "PortableApps.comLauncherGenerator.exe" "7bc93e47b885d5e953fa2082a2e65169ae98128026ac4d747f774a23bd01345b"
-$installer = Install-Tool "PortableApps.comInstaller" "3.9.26" "PortableApps.com%20Installer" "PortableApps.comInstaller.exe" "819cf1edd6203255804125849ef2444e431624c42d9d44daff2cb135ba3f26aa"
+$launcherDownload = Get-VerifiedTool "PortableApps.comLauncher" "2.2.9" "PortableApps.com%20Launcher" "7bc93e47b885d5e953fa2082a2e65169ae98128026ac4d747f774a23bd01345b"
+$installerDownload = Get-VerifiedTool "PortableApps.comInstaller" "3.9.26" "PortableApps.com%20Installer" "819cf1edd6203255804125849ef2444e431624c42d9d44daff2cb135ba3f26aa"
+if ($DownloadToolsOnly) { return }
+$launcher = Install-Tool $launcherDownload "PortableApps.comLauncherGenerator.exe"
+$installer = Install-Tool $installerDownload "PortableApps.comInstaller.exe"
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("stingray-paf-" + [guid]::NewGuid())
 $app = Join-Path $work "StingrayGeneratePasswordPortable"
 try {

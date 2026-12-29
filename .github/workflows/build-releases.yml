@@ -36,6 +36,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Download and verify PortableApps.com tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/build-portableapps.ps1 -DownloadToolsOnly
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
