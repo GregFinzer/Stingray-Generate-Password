@@ -2,9 +2,17 @@
 
 ## Description
 
-Stingray Generate Password creates passwords locally on Windows, macOS and Linux. You can generate a batch or check an existing password against the same rules.
-
-**Readable Nonsense** is the default word style. It combines consonants or consonant pairs with vowels to make words you can sound out, such as `Fritalo` and `Brenosu`. Each word has 3–16 letters, starts with a capital and may end in a consonant. The generator rejects words found in its bundled English or popular word lists. Choose how many words to combine and where to put digits and symbols.
+<table>
+  <tr>
+    <td width="180" valign="top">
+      <img src="docs/images/Logo.png" alt="Stingray Generate Password logo" width="160">
+    </td>
+    <td valign="top">
+      <p>Stingray Generate Password creates passwords locally on Windows, macOS and Linux. You can generate a batch or check an existing password against the same rules.</p>
+      <p><strong>Readable Nonsense</strong> is the default word style. It combines consonants or consonant pairs with vowels to make words you can sound out, such as <code>Fritalo</code> and <code>Brenosu</code>. Each word has 3–16 letters, starts with a capital and may end in a consonant. The generator rejects words found in its bundled English or popular word lists. Choose how many words to combine and where to put digits and symbols.</p>
+    </td>
+  </tr>
+</table>
 
 ## Pipelines
 
@@ -26,7 +34,7 @@ The main build badge tracks CI validation. Once it passes, GitHub Pages publishe
 
 ## Screenshot
 
-![Stingray Generate Password in dark mode with Readable Nonsense selected](docs/Images/Dark-Mode.png)
+![Stingray Generate Password in dark mode with Readable Nonsense selected](docs/images/Dark-Mode.png)
 
 ## Top Features
 
@@ -37,7 +45,7 @@ The main build badge tracks CI validation. Once it passes, GitHub Pages publishe
 - [Generate up to 10,000 passwords at once](docs/User/Main-Page.md#passwords-to-generate)
 - [Copy the entire batch](docs/User/Main-Page.md#copy-all)
 - [Check a password against the current rules](docs/User/Main-Page.md#check)
-- [Switch between light and dark themes](docs/User/Themes.md)
+- [Choose Blue, Dark or Silver themes](docs/User/Themes.md)
 
 [**Full Documentation**](https://gregfinzer.github.io/Stingray-Generate-Password/)
 
@@ -54,8 +62,9 @@ The project does not publish tested minimum OS, disk or RAM requirements. The fo
 Choose the package for your OS and processor from [GitHub Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases). If no release is available, download the corresponding artifact from a successful [Build releases run](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml) and extract the outer archive, or [build from source](docs/Developer/Getting-Started.md).
 
 - **Windows** — Extract the Windows ZIP into a folder you can write to. Double-click `Stingray Generate Password.exe`.
+- **Windows PortableApps** — Run the matching `.paf.exe` installer and select a portable folder or your PortableApps.com Platform directory. Launch using `StingrayGeneratePasswordPortable.exe`. The host still needs WebView2. Settings, logs and WebView data stay in the portable `Data` directory.
 - **Mac** — Extract the Mac ZIP, move `Stingray Generate Password.app` into Applications and open it. Choose arm64 for Apple silicon or x86_64 for Intel. The packaging script uses ad hoc signing, so macOS may block the first launch.
-- **Linux** — Open a terminal in the download folder. Run `chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage` and then `./Stingray-Generate-Password-Linux-x86_64.AppImage`. Substitute `arm64` on ARM systems.
+- **Linux** — Open a terminal in the download folder. Run `chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage` and then `./Stingray-Generate-Password-Linux-x86_64.AppImage`. Substitute `arm64` on ARM systems. Alternatively, install the matching Flatpak bundle using `flatpak install --user ./Stingray-Generate-Password-Linux-x86_64.flatpak` (ensure Flathub is configured for its GNOME runtime). Launch using `flatpak run io.github.GregFinzer.StingrayGeneratePassword`.
 
 ## AI Notice
 
@@ -78,6 +87,8 @@ Choose **Help → View Log Files** and open `password-YYYYMMDD.log` in a text ed
 - **Windows** — `%LOCALAPPDATA%\StingrayGeneratePassword\Logs`
 - **Mac** — `~/Library/Application Support/StingrayGeneratePassword/Logs`
 - **Linux** — `$XDG_DATA_HOME/StingrayGeneratePassword/Logs`, normally `~/.local/share/StingrayGeneratePassword/Logs`
+- **Flatpak** — `~/.var/app/io.github.GregFinzer.StingrayGeneratePassword/data/StingrayGeneratePassword/Logs`
+- **PortableApps** — `Data/Logs` under the portable app folder.
 
 ## Settings Files
 
@@ -86,11 +97,14 @@ On exit, the app saves the theme and valid generation settings in `settings.json
 - **Windows** — `%APPDATA%\StingrayGeneratePassword\settings.json`
 - **Mac** — `~/Library/Application Support/StingrayGeneratePassword/settings.json`
 - **Linux** — `$XDG_CONFIG_HOME/StingrayGeneratePassword/settings.json`, normally `~/.config/StingrayGeneratePassword/settings.json`
+- **Flatpak** — `~/.var/app/io.github.GregFinzer.StingrayGeneratePassword/config/StingrayGeneratePassword/settings.json`
+- **PortableApps** — `Data/settings.json` under the portable app folder.
 
-The default file uses inclusive minimum and maximum pairs. For compatibility, lowercase limits use separate keys.
+The default file uses inclusive minimum and maximum pairs. The legacy `dark` flag is retained for older releases. For compatibility, lowercase limits use separate keys.
 
 ```json
 {
+  "theme": "Blue",
   "dark": false,
   "options": {
     "style": "ReadableNonsense",

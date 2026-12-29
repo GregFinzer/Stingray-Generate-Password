@@ -23,10 +23,13 @@ function form() {
     if (!fields.has(id)) fields.set(id, element());
     return fields.get(id);
   }
+  const classes = new Set();
+  const messages = [];
   const context = {
-    window: {ipc: {postMessage() {}}},
+    window: {ipc: {postMessage(message) { messages.push(JSON.parse(message)); }}},
     Option: class {},
     document: {
+      body: {classList: {toggle(name, active) { if (active) classes.add(name); else classes.delete(name); }}},
       createElement: element, getElementById: field, querySelector: field,
       querySelectorAll: selector => selector.includes("numeric") ? [field("count")] : [],
       addEventListener() {}
@@ -40,7 +43,7 @@ function form() {
   field("count").value = "1";
   field("symbols").value = "!";
   field("candidate").value = "sample";
-  return {field, ...context};
+  return {field, classes, messages, ...context};
 }
 
 module.exports = form;

@@ -7,7 +7,6 @@ homepage = "https://gregfinzer.github.io/Stingray-Generate-Password/"
 license = "MIT"
 
 [dependencies]
-arboard = { version = "3", default-features = false }
 chrono = "0.4"
 dirs = "6"
 flate2 = "1"
@@ -22,6 +21,9 @@ tao = "0.37.2"
 tempfile = "3"
 unicode_categories = "0.1"
 wry = "0.53"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+arboard = { version = "3", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }

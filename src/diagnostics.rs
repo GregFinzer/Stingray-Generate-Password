@@ -230,7 +230,7 @@ impl Diagnostics {
             }
             ReportContext::Desktop(settings) => (
                 false,
-                if settings.dark { "Dark" } else { "Light" },
+                settings.theme.name(),
                 format!("~~~json\n{:#}\n~~~", serde_json::json!(settings)),
             ),
         };

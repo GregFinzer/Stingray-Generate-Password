@@ -5,8 +5,9 @@ use crate::{
     failure::{Failure, catch_failure},
     generator::Generator,
     options::Options,
-    storage::{self, Preferences},
+    storage::{self, Preferences, Theme as AppTheme},
 };
+#[cfg(not(target_os = "linux"))]
 use arboard::Clipboard;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,7 +23,7 @@ use wry::WebView;
 pub(crate) enum Message {
     Ready,
     Edit(Options),
-    Theme(bool),
+    Theme(AppTheme),
     Reset,
     Generate,
     Check(String),
@@ -62,6 +63,7 @@ pub(crate) struct Native {
     pub view: WebView,
     pub window: Window,
     pub proxy: EventLoopProxy<Message>,
+    #[cfg(not(target_os = "linux"))]
     pub clipboard: Option<Clipboard>,
 }
 
@@ -89,12 +91,24 @@ impl Platform for Native {
     }
 
     fn copy(&mut self, text: &str) -> bool {
-        if self.clipboard.is_none() {
-            self.clipboard = Clipboard::new().ok();
+        #[cfg(target_os = "linux")]
+        {
+            gtk::gdk::Display::default()
+                .and_then(|display| gtk::Clipboard::default(&display))
+                .is_some_and(|clipboard| {
+                    clipboard.set_text(text);
+                    true
+                })
         }
-        self.clipboard
-            .as_mut()
-            .is_some_and(|clipboard| clipboard.set_text(text).is_ok())
+        #[cfg(not(target_os = "linux"))]
+        {
+            if self.clipboard.is_none() {
+                self.clipboard = Clipboard::new().ok();
+            }
+            self.clipboard
+                .as_mut()
+                .is_some_and(|clipboard| clipboard.set_text(text).is_ok())
+        }
     }
 
     fn report_path(&self) -> Option<PathBuf> {
@@ -159,7 +173,7 @@ impl<P: Platform> Desktop<P> {
     fn failure(&mut self, operation: &'static str, error: Failure) {
         let settings = Preferences {
             options: self.current.clone(),
-            dark: self.preferences.dark,
+            theme: self.preferences.theme,
         };
         let report = self
             .log
@@ -216,9 +230,9 @@ impl<P: Platform> Desktop<P> {
             Ready => self.ready(),
             Exit => return self.close(),
             Dismiss => return self.closing,
-            Theme(dark) => {
+            Theme(theme) => {
                 self.log.record("Theme changed");
-                self.preferences.dark = dark;
+                self.preferences.theme = theme;
             }
             Edit(options) => {
                 self.log.record("Settings edited");
@@ -246,7 +260,7 @@ impl<P: Platform> Desktop<P> {
             Open(target) => self.open(target),
         }
         if update_theme {
-            let theme = if self.preferences.dark {
+            let theme = if self.preferences.theme == AppTheme::Dark {
                 WindowTheme::Dark
             } else {
                 WindowTheme::Light

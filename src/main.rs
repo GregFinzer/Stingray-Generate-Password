@@ -164,6 +164,7 @@ fn create_desktop(
         view,
         window,
         proxy: events.create_proxy(),
+        #[cfg(not(target_os = "linux"))]
         clipboard: None,
     };
     Ok(Desktop::new(
@@ -194,7 +195,15 @@ fn dispatch(desktop: &mut Desktop<desktop::Native>, event: Event<Message>, flow:
 }
 
 fn run(diagnostics: Diagnostics) -> Result<(), String> {
-    let events = tao::event_loop::EventLoopBuilder::with_user_event().build();
+    let events = {
+        let mut builder = tao::event_loop::EventLoopBuilder::with_user_event();
+        #[cfg(target_os = "linux")]
+        if std::env::var_os("FLATPAK_ID").is_some() {
+            use tao::platform::unix::EventLoopBuilderExtUnix;
+            builder.with_app_id("io.github.GregFinzer.StingrayGeneratePassword");
+        }
+        builder.build()
+    };
     let mut desktop = create_desktop(&events, diagnostics)?;
     events.run(move |event, _, flow| dispatch(&mut desktop, event, flow))
 }

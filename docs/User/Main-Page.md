@@ -4,11 +4,11 @@ Choose a word style and select **Generate Passwords**. The defaults produce 100 
 
 ## Main Page Fields
 
-### Dark mode
+### Theme
 
-Optional. Turn on the dark palette or turn it off for the default light palette. [Compare themes](Themes.md).
+Choose **Blue** (default), **Dark**, or **Silver** from the Theme dropdown. [Compare themes](Themes.md).
 
-![Red arrow pointing to Dark mode](Images/Dark-Mode.png)
+![Red arrow pointing to Theme](Images/Theme.png)
 
 ### Word style
 

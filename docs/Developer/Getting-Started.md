@@ -16,7 +16,7 @@ Follow [Environment Setup](Environment-Setup.md) first. Open the directory conta
 - `flate2` decompresses the bundled English list. `unicode_categories` classifies allowed symbols.
 - `serde` and `serde_json` handle messages and preferences.
 - `dirs` and `tempfile` locate user directories and replace settings atomically.
-- `arboard`, `open` and `rfd` handle clipboard access, external links and system dialogs.
+- GTK on Linux and `arboard` on Windows and macOS handle clipboard access. `open` and `rfd` handle external links and system dialogs.
 - `chrono` and `sysinfo` supply timestamps and system details for diagnostics. `image` decodes the window icon.
 
 ## Project Overview
@@ -61,8 +61,8 @@ To run one test, select **Run Test** above it in VS Code or the gutter arrow in 
 
 Run the matching command on the target OS. Replace `x86_64` with `arm64` for an ARM build.
 
-- **Windows** — `bash packaging/build-releases.sh windows-x86_64`
-- **Linux** — `bash packaging/build-releases.sh linux-x86_64`
+- **Windows** — `bash packaging/build-releases.sh windows-x86_64`; then run `./packaging/build-portableapps.ps1 -Architecture x86_64` in PowerShell for the PortableApps.com installer.
+- **Linux** — `bash packaging/build-releases.sh linux-x86_64`; `bash packaging/build-flatpak.sh` builds a Flatpak for the host architecture.
 - **Mac** — `bash packaging/build-releases.sh mac-x86_64`
 
 See [Build, Test and Package](Build-Test-And-Package.md) for release checks, artifacts and documentation previews.

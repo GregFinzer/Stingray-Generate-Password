@@ -77,17 +77,21 @@ Even after a failure, the job uses `grep` to append available test and coverage 
 
 `.github/workflows/build-releases.yml` packages the application after a qualifying CI push run or a manual dispatch. Packaging builds from source without downloading CI artifacts.
 
-Linux runners install the Test suite's Linux libraries plus `squashfs-tools`. Windows ARM64 and macOS builds use `rustup target add` for the additional Rust targets. Each matrix job runs `bash packaging/build-releases.sh ${{ matrix.target }}`, which invokes `cargo build --locked --release` for each target.
+Linux runners install the Test suite's Linux libraries plus `squashfs-tools`, `flatpak` and `flatpak-builder`. Windows ARM64 and macOS builds use `rustup target add` for the additional Rust targets. Each matrix job runs `bash packaging/build-releases.sh ${{ matrix.target }}`, which invokes `cargo build --locked --release` for each target.
 
 | Matrix target | Files in `artifacts/` |
 | --- | --- |
-| `linux-x86_64` and `linux-arm64` in separate jobs | One AppImage per architecture |
-| `windows-x86_64` and `windows-arm64` in separate jobs | One ZIP per architecture |
+| `linux-x86_64` and `linux-arm64` in separate jobs | One AppImage and one Flatpak bundle per architecture |
+| `windows-x86_64` and `windows-arm64` in separate jobs | One ZIP and one PortableApps.com `.paf.exe` installer per architecture |
 | `mac-x86_64 mac-arm64` in one job | One application ZIP and one debug symbols ZIP (`.dSYM.zip`) per architecture |
+
+Linux jobs also run `bash packaging/build-flatpak.sh`. The script vendors Cargo's locked dependencies, builds offline inside the GNOME 50 SDK with its Rust extension, exports the application to a temporary repository, and creates a single-file Flatpak bundle. The runtime is supplied by Flathub; the app has no network or broad home-directory permission.
+
+Windows jobs also run `packaging/build-portableapps.ps1 -Architecture x86_64` or `-Architecture arm64`. The script stages the corresponding MSVC executable, PortableApps.com metadata, icons and launcher configuration, downloads the versioned official Launcher Generator and Installer (checking their Authenticode signatures), and builds a `.paf.exe` installer. Its launcher redirects settings, logs and WebView data to the package's `Data` directory; WebView2 must be installed on the host.
 
 Each job uploads `artifacts/*` as `Stingray-Generate-Password-${{ matrix.target }}`. **Manual runs stop here.**
 
-After all automatic builds succeed, the release job downloads and merges the five package artifacts into `artifacts/` and runs `bash scripts/release.sh`. The script skips commits without a second parent. For a merge commit, it reads the version from `Cargo.toml`, generates notes with `git log`, links to the CI run and verifies all eight assets. It runs `sha256sum` to create `SHA256SUMS` and `gh release create` to publish the eight files and checksum manifest under the version tag.
+After all automatic builds succeed, the release job downloads and merges the five package artifacts into `artifacts/` and runs `bash scripts/release.sh`. The script skips commits without a second parent. For a merge commit, it reads the version from `Cargo.toml`, generates notes with `git log`, links to the CI run and verifies all twelve assets. It runs `sha256sum` to create `SHA256SUMS` and `gh release create` to publish the twelve files and checksum manifest under the version tag.
 
 ## Publish documentation
 

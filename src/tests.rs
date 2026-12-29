@@ -227,13 +227,13 @@ fn Should_Restore_Valid_Preferences_And_Reject_Bad_Files() -> io::Result<()> {
     let initial = Preferences::load(&path, &DICTIONARY)?;
     let mut prefs = Preferences::default();
     prefs.save(&path)?;
-    prefs.dark = true;
+    prefs.theme = crate::storage::Theme::Dark;
     prefs.options.count = 10;
     prefs.save(&path)?;
     let restored = Preferences::load(&path, &DICTIONARY)?;
     let expected = Preferences {
         options: prefs.options.clone(),
-        dark: prefs.dark,
+        theme: prefs.theme,
     };
     prefs.options.count = 0;
     prefs.save(&path)?;
@@ -262,7 +262,7 @@ fn Should_Share_Lowercase_Settings_With_Older_Releases() -> io::Result<()> {
     let path = dir.path().join("settings.json");
     let mut prefs = Preferences::default();
     prefs.options.lowercase = Limits(3, 12);
-    prefs.dark = true;
+    prefs.theme = crate::storage::Theme::Dark;
     fs::write(&path, serde_json::to_vec(&prefs)?)?;
 
     // Act
@@ -391,11 +391,10 @@ fn Should_Open_The_Native_Window_And_Exit_After_Ready() {
             let waiting = *flow == ControlFlow::Wait;
             let visible = app.platform.window.is_visible();
             let copied = app.platform.copy("clipboard sample");
-            let text = app
-                .platform
-                .clipboard
-                .as_mut()
-                .and_then(|c| c.get_text().ok());
+            let text = gtk::gdk::Display::default()
+                .and_then(|display| gtk::Clipboard::default(&display))
+                .and_then(|clipboard| clipboard.wait_for_text())
+                .map(|text| text.to_string());
             ready = Some((waiting, visible, copied, text));
             app.platform.post_message()(Message::Exit);
         }
@@ -721,4 +720,35 @@ fn Should_Enforce_Centered_Groups_Inside_A_Single_Word() {
     assert_eq!(valid, Ok(()));
     assert_eq!(numbers, Err("Check the number position."));
     assert_eq!(specials, Err("Check the special character position."));
+}
+
+/// Migrates old boolean preferences and round-trips all three theme choices.
+#[test]
+fn Should_Migrate_Legacy_Theme_And_Persist_All_Themes() -> io::Result<()> {
+    use crate::storage::Theme;
+
+    // Arrange
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("settings.json");
+    let mut legacy = serde_json::json!(Preferences::default());
+    legacy.as_object_mut().unwrap().remove("theme");
+
+    // Act and assert
+    for (dark, expected) in [(false, Theme::Blue), (true, Theme::Dark)] {
+        legacy["dark"] = dark.into();
+        fs::write(&path, serde_json::to_vec(&legacy)?)?;
+        assert_eq!(Preferences::load(&path, &DICTIONARY)?.theme, expected);
+    }
+    for theme in [Theme::Blue, Theme::Dark, Theme::Silver] {
+        let prefs = Preferences {
+            theme,
+            ..Default::default()
+        };
+        prefs.save(&path)?;
+        assert_eq!(Preferences::load(&path, &DICTIONARY)?, prefs);
+        let stored: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+        assert_eq!(stored["dark"], theme == Theme::Dark);
+        assert_eq!(stored["theme"], theme.name());
+    }
+    Ok(())
 }
