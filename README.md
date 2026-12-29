@@ -62,9 +62,11 @@ The project does not publish tested minimum OS, disk or RAM requirements. The fo
 Choose the package for your OS and processor from [GitHub Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases). If no release is available, download the corresponding artifact from a successful [Build releases run](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml) and extract the outer archive, or [build from source](docs/Developer/Getting-Started.md).
 
 - **Windows** — Extract the Windows ZIP into a folder you can write to. Double-click `Stingray Generate Password.exe`.
-- **Windows PortableApps** — Run the matching `.paf.exe` installer and select a portable folder or your PortableApps.com Platform directory. Launch using `StingrayGeneratePasswordPortable.exe`. The host still needs WebView2. Settings, logs and WebView data stay in the portable `Data` directory.
+- **Windows PortableApps (when manually published)** — Run the matching `.paf.exe` installer and select a portable folder or your PortableApps.com Platform directory. Launch using `StingrayGeneratePasswordPortable.exe`. The host still needs WebView2. Settings, logs and WebView data stay in the portable `Data` directory.
 - **Mac** — Extract the Mac ZIP, move `Stingray Generate Password.app` into Applications and open it. Choose arm64 for Apple silicon or x86_64 for Intel. The packaging script uses ad hoc signing, so macOS may block the first launch.
-- **Linux** — Open a terminal in the download folder. Run `chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage` and then `./Stingray-Generate-Password-Linux-x86_64.AppImage`. Substitute `arm64` on ARM systems. Alternatively, install the matching Flatpak bundle using `flatpak install --user ./Stingray-Generate-Password-Linux-x86_64.flatpak` (ensure Flathub is configured for its GNOME runtime). Launch using `flatpak run io.github.GregFinzer.StingrayGeneratePassword`.
+- **Linux** — Open a terminal in the download folder. Run `chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage` and then `./Stingray-Generate-Password-Linux-x86_64.AppImage`. Substitute `arm64` on ARM systems. Alternatively, if you have built or obtained a Flatpak bundle, install it using `flatpak install --user ./Stingray-Generate-Password-Linux-x86_64.flatpak` (ensure Flathub is configured for its GNOME runtime). Launch using `flatpak run io.github.GregFinzer.StingrayGeneratePassword`.
+
+Flatpak and PortableApps.com are optional manual packages; they are not built by the release pipeline. See [Manual Packaging and Store Submission](docs/Developer/Manual-Packaging.md) for instructions.
 
 ## AI Notice
 
@@ -129,6 +131,7 @@ The default file uses inclusive minimum and maximum pairs. The legacy `dark` fla
 - [Environment Setup](docs/Developer/Environment-Setup.md)
 - [Getting Started](docs/Developer/Getting-Started.md)
 - [Build, Test and Package](docs/Developer/Build-Test-And-Package.md)
+- [Manual Packaging and Store Submission](docs/Developer/Manual-Packaging.md)
 - [GitHub Actions Workflows](docs/Developer/GitHub-Actions-Workflows.md)
 - [License](LICENSE)
 - [**Full Documentation**](https://gregfinzer.github.io/Stingray-Generate-Password/)

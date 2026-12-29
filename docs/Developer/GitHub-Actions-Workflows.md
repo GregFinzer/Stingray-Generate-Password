@@ -77,25 +77,19 @@ Even after a failure, the job uses `grep` to append available test and coverage 
 
 `.github/workflows/build-releases.yml` packages the application after a qualifying CI push run or a manual dispatch. Packaging builds from source without downloading CI artifacts.
 
-Linux runners install the Test suite's Linux libraries plus `squashfs-tools`, `flatpak` and `flatpak-builder`. Windows ARM64 and macOS builds use `rustup target add` for the additional Rust targets. Each matrix job runs `bash packaging/build-releases.sh ${{ matrix.target }}`, which invokes `cargo build --locked --release` for each target.
+Linux runners install the Test suite's Linux libraries plus `squashfs-tools`. Windows ARM64 and macOS builds use `rustup target add` for the additional Rust targets. Each matrix job runs `bash packaging/build-releases.sh ${{ matrix.target }}`, which invokes `cargo build --locked --release` for each target.
 
 | Matrix target | Files in `artifacts/` |
 | --- | --- |
-| `linux-x86_64` and `linux-arm64` in separate jobs | One AppImage and one Flatpak bundle per architecture |
-| `windows-x86_64` and `windows-arm64` in separate jobs | One ZIP and one PortableApps.com `.paf.exe` installer per architecture |
+| `linux-x86_64` and `linux-arm64` in separate jobs | One AppImage per architecture |
+| `windows-x86_64` and `windows-arm64` in separate jobs | One ZIP per architecture |
 | `mac-x86_64 mac-arm64` in one job | One application ZIP and one debug symbols ZIP (`.dSYM.zip`) per architecture |
 
-Linux jobs also run `bash packaging/build-flatpak.sh`. The script vendors Cargo's locked dependencies, builds offline inside the GNOME 50 SDK with its Rust extension, exports the application to a temporary repository, and creates a single-file Flatpak bundle. The runtime is supplied by Flathub; the app has no network or broad home-directory permission.
+Each job uploads only its AppImage or ZIP files as `Stingray-Generate-Password-${{ matrix.target }}`. **Manual workflow runs stop here.**
 
-Windows jobs also run `packaging/build-portableapps.ps1 -Architecture x86_64` or `-Architecture arm64`. The script stages the corresponding MSVC executable, PortableApps.com metadata, icons and launcher configuration, downloads the versioned official Launcher Generator and Installer, and builds a `.paf.exe` installer. Its launcher redirects settings, logs and WebView data to the package's `Data` directory; WebView2 must be installed on the host.
+After all automatic builds succeed, the release job downloads and merges the five package artifacts into `artifacts/` and runs `bash scripts/release.sh`. The script skips commits without a second parent. For a merge commit, it reads the version from `Cargo.toml`, generates notes with `git log`, links to the CI run and verifies the eight required assets. It runs `sha256sum` to create `SHA256SUMS` and `gh release create` to publish the eight files and checksum manifest under the version tag.
 
-Before compiling Rust on Windows, the workflow calls `./packaging/build-portableapps.ps1 -DownloadToolsOnly` to download and verify the two tools. The script selects one native `curl` executable (Windows runners can have both the system and Git copies) and uses HTTPS redirects instead of `Invoke-WebRequest` for binary downloads, whose browser-like user agent can cause SourceForge to return an HTML page instead of the requested executable (see [PowerShell issue #24425](https://github.com/PowerShell/PowerShell/issues/24425)). If ordinary URLs fail, the script can request the public SourceForge mirror-selection dialog and follow its freshly generated direct-download link for the exact requested release rather than hardcoding a temporary token. Download diagnostics include the selected executable, HTTP status, content type and byte count.
-
-Both tools must match the SHA-256 hashes pinned from their official SourceForge download pages. If a mirror returns an error or mismatched file, the script tries alternate SourceForge mirrors and fails the job if none provides the verified release. Only verified files are promoted from temporary downloads; they are reverified during packaging and the tools are installed afresh. To diagnose downloads independently of a Rust build, run `./packaging/build-portableapps.ps1 -DownloadToolsOnly` in PowerShell 7. When upgrading the [Launcher Generator (2.2.9)](https://sourceforge.net/projects/portableapps/files/PortableApps.com%20Launcher/PortableApps.comLauncher_2.2.9.paf.exe/download) or [Installer (3.9.26)](https://sourceforge.net/projects/portableapps/files/PortableApps.com%20Installer/PortableApps.comInstaller_3.9.26.paf.exe/download), update both its version and pinned checksum in the script.
-
-Each job uploads `artifacts/*` as `Stingray-Generate-Password-${{ matrix.target }}`. **Manual runs stop here.**
-
-After all automatic builds succeed, the release job downloads and merges the five package artifacts into `artifacts/` and runs `bash scripts/release.sh`. The script skips commits without a second parent. For a merge commit, it reads the version from `Cargo.toml`, generates notes with `git log`, links to the CI run and verifies all twelve assets. It runs `sha256sum` to create `SHA256SUMS` and `gh release create` to publish the twelve files and checksum manifest under the version tag.
+Flatpak and PortableApps.com builds are **manual only**. The workflow does not install their packaging tools, generate either format, or require their files for a successful release. See [Manual Packaging and Store Submission](Manual-Packaging.md) for Windows build instructions, manual release attachment and store submission.
 
 ## Publish documentation
 

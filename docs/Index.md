@@ -8,6 +8,7 @@
 - [Environment Setup](Developer/Environment-Setup.md)
 - [Getting Started](Developer/Getting-Started.md)
 - [Build, Test and Package](Developer/Build-Test-And-Package.md)
+- [Manual Packaging and Store Submission](Developer/Manual-Packaging.md)
 - [GitHub Actions Workflows](Developer/GitHub-Actions-Workflows.md)
 - [License](https://github.com/GregFinzer/Stingray-Generate-Password/blob/main/LICENSE)
 
