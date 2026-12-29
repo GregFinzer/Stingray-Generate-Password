@@ -1,13 +1,21 @@
 name: Build releases
 on:
   workflow_dispatch:
-  workflow_call:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   package:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_sha == github.sha)
     strategy:
       fail-fast: false
       matrix:
@@ -22,11 +30,8 @@ jobs:
             target: windows-arm64
             extra: aarch64-pc-windows-msvc
           - runner: macos-latest
-            target: mac-x86_64
-            extra: x86_64-apple-darwin
-          - runner: macos-latest
-            target: mac-arm64
-            extra: aarch64-apple-darwin
+            target: mac-x86_64 mac-arm64
+            extra: x86_64-apple-darwin aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -43,3 +48,24 @@ jobs:
           name: Stingray-Generate-Password-${{ matrix.target }}
           path: artifacts/*
           if-no-files-found: error
+
+  release:
+    needs: package
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Stingray-Generate-Password-*
+          path: artifacts
+          merge-multiple: true
+      - run: bash scripts/release.sh
+        env:
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}

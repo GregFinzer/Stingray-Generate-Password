@@ -5,7 +5,7 @@ if ! git rev-parse --verify --quiet "$GITHUB_SHA^2" >/dev/null; then
     echo "Skipping release for a direct push without a merge commit."
     exit 0
 fi
-run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID"
 
 previous=$(git describe --tags --abbrev=0 "$GITHUB_SHA^1" 2>/dev/null || true)
 range=$GITHUB_SHA

@@ -35,7 +35,7 @@ Use the [platform commands](Getting-Started.md#package-the-application) on a mat
 | Mac | ZIP with the app bundle and a separate dSYM ZIP |
 | Linux | Executable AppImage |
 
-After a merge into `main`, CI builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
+After CI passes on a merge into `main`, **Build releases** builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
 
 ## Preview and publish documentation
 
@@ -47,4 +47,4 @@ python -m mkdocs build --strict
 python -m mkdocs serve
 ```
 
-Open the local URL printed by MkDocs. The site uses `docs/Index.md` as its home page. Keep navigation in `mkdocs.yml` aligned with the index. In repository **Settings → Pages**, select **GitHub Actions** as the source. A push to `main`, including a merged pull request, builds and deploys the site. Use the manual workflow to redeploy.
+Open the local URL printed by MkDocs. The site uses `docs/Index.md` as its home page. Keep navigation in `mkdocs.yml` aligned with the index. In repository **Settings → Pages**, select **GitHub Actions** as the source. When CI passes on `main`, Pages deploys the site and the coverage badge from that CI run independently of packaging. Use the manual workflow to redeploy.

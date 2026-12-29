@@ -49,7 +49,7 @@ function gh() {
     (cd artifacts && sha256sum --check --quiet SHA256SUMS)
 }
 export -f gh
-export GITHUB_SERVER_URL=https://example.org GITHUB_REPOSITORY=owner/repo GITHUB_RUN_ID=123
+export GITHUB_SERVER_URL=https://example.org GITHUB_REPOSITORY=owner/repo GITHUB_RUN_ID=456 CI_RUN_ID=123
 GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" | grep -q 'Skipping release'
 git switch -q main
 git merge --no-ff -qm 'Merge feature' origin/feature
