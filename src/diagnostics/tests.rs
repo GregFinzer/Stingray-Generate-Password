@@ -39,14 +39,14 @@ fn Should_Keep_Separate_Settings_For_Generation_And_Reports() -> io::Result<()> 
         ..Diagnostics::new()
     };
     let mut settings = Preferences {
-        dark: true,
+        theme: crate::storage::Theme::Dark,
         ..Preferences::default()
     };
     settings.options.count = 37;
     settings.options.symbols = r#"!\@"#.into();
     let original = Preferences {
         options: settings.options.clone(),
-        dark: settings.dark,
+        theme: settings.theme,
     };
 
     // Act

@@ -31,11 +31,29 @@ Use the [platform commands](Getting-Started.md#package-the-application) on a mat
 
 | Host | Output in `artifacts/` |
 | --- | --- |
-| Windows | ZIP with the executable and MSVC symbols |
+| Windows | ZIP with the executable and MSVC symbols; PortableApps.com installer |
 | Mac | ZIP with the app bundle and a separate dSYM ZIP |
-| Linux | Executable AppImage |
+| Linux | Executable AppImage; Flatpak bundle |
+
+To build the extra formats locally, install Flatpak and flatpak-builder on Linux and run `bash packaging/build-flatpak.sh`. On Windows, after the matching MSVC build, run `./packaging/build-portableapps.ps1 -Architecture x86_64` (or `arm64`) in PowerShell. See [Build releases](GitHub-Actions-Workflows.md#build-releases) for requirements.
 
 After CI passes on a merge into `main`, **Build releases** builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
+
+## Refresh packaging icons
+
+The canonical artwork is `docs/images/Logo.png`. After replacing it with a square 512×512 RGBA PNG, run `python3 scripts/package-icons.py` with Pillow installed to regenerate the native, Flatpak and PortableApps.com icon variants.
+
+## Refresh interface screenshots
+
+Run from the repository root in a normal graphical-capable development environment. The script uses the embedded HTML, CSS and JavaScript with synthetic data, so no real passwords or user settings are captured.
+
+```bash
+python3 -m venv target/screenshot-env
+target/screenshot-env/bin/pip install playwright
+target/screenshot-env/bin/python scripts/refresh-screenshots.py
+```
+
+If Google Chrome is not installed, run `target/screenshot-env/bin/playwright install chromium` before the capture. The native save and startup error dialogs are unchanged by the theme selector.
 
 ## Preview and publish documentation
 

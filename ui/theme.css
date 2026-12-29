@@ -17,6 +17,15 @@
   --button:linear-gradient(#344961,#263b53);
   --generate:linear-gradient(#256aa9,#215e97 49%,#1d558d 50%,#235e98);
 }
+.silver {
+  --text:#333744; --window:#c6c8cf; --panel:#f1f1f4; --border:#9397a3;
+  --heading:#343945; --edge:#a1a5af; --field:#fff; --ink:#252935;
+  --primary:#9d824f; --hover:#fff0c5; --focus:#c79235; --lock:#555e72;
+  --divider:#cccfd6; --status:#e2e3e8;
+  --ribbon:linear-gradient(#f8f8fa,#e7e8ec 50%,#d1d3db 51%,#e4e5e9);
+  --button:linear-gradient(#fff,#d9dce3);
+  --generate:linear-gradient(#fff6dc,#fce4ad 49%,#efc471 50%,#f8dfa4);
+}
 * { box-sizing:border-box }
 body {
   margin:0; height:100vh; display:grid; grid-template-rows:32px 54px 1fr auto;
@@ -41,10 +50,7 @@ h1,h2,strong { margin:0; font-weight:600 }
 h1 { flex:1; font-size:22px }
 h2 { height:34px; padding:7px 12px; font-size:15px; line-height:20px }
 header label { gap:12px; color:var(--text) }
-#dark { appearance:none; width:40px; height:20px; border-radius:12px; padding:4px; margin:0 }
-#dark::after { content:""; display:block; height:10px; width:10px; border-radius:50%; background:var(--ink) }
-#dark:checked { background:#0078d4; border-color:#0078d4 }
-#dark:checked::after { margin-left:20px }
+#theme { width:99px }
 main {
   min-height:0; margin:12px; display:grid; gap:12px;
   grid-template-columns:402px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto;

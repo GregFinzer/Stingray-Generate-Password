@@ -114,7 +114,7 @@ fn Should_Keep_The_Selected_Theme_When_Resetting_Settings() -> io::Result<()> {
     // Act
     let ready_exit = app.handle(Message::Ready);
     let initial_theme = app.platform.theme;
-    app.handle(Message::Theme(true));
+    app.handle(Message::Theme(crate::storage::Theme::Dark));
     app.handle(Message::Reset);
     let exit = app.handle(Message::Exit);
 
@@ -124,7 +124,7 @@ fn Should_Keep_The_Selected_Theme_When_Resetting_Settings() -> io::Result<()> {
     assert_eq!(initial_theme, Some(WindowTheme::Light));
     assert_eq!(app.platform.theme, Some(WindowTheme::Dark));
     let expected = Preferences {
-        dark: true,
+        theme: crate::storage::Theme::Dark,
         ..Default::default()
     };
     assert_eq!(app.platform.updates[1]["preferences"], json!(expected));

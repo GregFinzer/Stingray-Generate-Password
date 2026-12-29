@@ -7,6 +7,8 @@ hooks:
   - scripts/docs_home.py
 theme:
   name: material
+  logo: images/Logo.png
+  favicon: images/Logo.png
   custom_dir: overrides
   features:
     - navigation.top

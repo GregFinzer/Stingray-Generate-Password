@@ -8,22 +8,48 @@ use tempfile::NamedTempFile;
 
 const DIRECTORY: &str = "StingrayGeneratePassword";
 
+fn data_root(fallback: fn() -> Option<PathBuf>) -> Option<PathBuf> {
+    #[cfg(windows)]
+    if let Some(path) = std::env::var_os("STINGRAY_PORTABLE_DATA").filter(|p| !p.is_empty()) {
+        return Some(PathBuf::from(path));
+    }
+    Some(fallback()?.join(DIRECTORY))
+}
+
 pub(crate) fn webview_dir() -> Option<PathBuf> {
-    Some(dirs::cache_dir()?.join(DIRECTORY).join("WebView"))
+    Some(data_root(dirs::cache_dir)?.join("WebView"))
 }
 
 pub(crate) fn log_dir() -> Option<PathBuf> {
-    Some(dirs::data_local_dir()?.join(DIRECTORY).join("Logs"))
+    Some(data_root(dirs::data_local_dir)?.join("Logs"))
 }
 
 pub(crate) fn settings_path() -> Option<PathBuf> {
-    Some(dirs::config_dir()?.join(DIRECTORY).join("settings.json"))
+    Some(data_root(dirs::config_dir)?.join("settings.json"))
+}
+
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub(crate) enum Theme {
+    #[default]
+    Blue,
+    Dark,
+    Silver,
+}
+
+impl Theme {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Blue => "Blue",
+            Self::Dark => "Dark",
+            Self::Silver => "Silver",
+        }
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub(crate) struct Preferences {
     pub options: Options,
-    pub dark: bool,
+    pub theme: Theme,
 }
 
 impl Preferences {
@@ -41,6 +67,16 @@ impl Preferences {
         {
             *minimum = serde_json::json!([minimum, maximum]);
         }
+        // Migrate settings written before the three-theme selector.
+        if saved.is_object() && saved.get("theme").is_none() {
+            saved["theme"] = serde_json::json!(if saved.get("dark").and_then(|v| v.as_bool())
+                == Some(true)
+            {
+                Theme::Dark
+            } else {
+                Theme::Blue
+            });
+        }
         let preferences: Self = serde_json::from_value(saved)?;
         Generator::new(&preferences.options, dictionary)
             .map_err(|message| io::Error::new(io::ErrorKind::InvalidData, message))?;
@@ -56,6 +92,8 @@ impl Preferences {
         // Older releases require a scalar minimum and ignore the extra maximum.
         // Keep the range representation for the WebView and diagnostics.
         let mut saved = serde_json::to_value(self)?;
+        // Older versions also expect the boolean theme preference.
+        saved["dark"] = (self.theme == Theme::Dark).into();
         saved["options"]["lowercase"] = self.options.lowercase.0.into();
         saved["options"]["lowercase_max"] = self.options.lowercase.1.into();
         serde_json::to_writer_pretty(&mut file, &saved)?;
