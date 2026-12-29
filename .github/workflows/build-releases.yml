@@ -36,27 +36,20 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Download and verify PortableApps.com tools
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./packaging/build-portableapps.ps1 -DownloadToolsOnly
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev squashfs-tools flatpak flatpak-builder
+          sudo apt-get install -y libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev squashfs-tools
       - if: matrix.extra
         run: rustup target add ${{ matrix.extra }}
       - shell: bash
         run: bash packaging/build-releases.sh ${{ matrix.target }}
-      - if: runner.os == 'Linux'
-        run: bash packaging/build-flatpak.sh
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./packaging/build-portableapps.ps1 -Architecture ("${{ matrix.target }}" -replace '^windows-', '')
       - uses: actions/upload-artifact@v4
         with:
           name: Stingray-Generate-Password-${{ matrix.target }}
-          path: artifacts/*
+          path: |
+            artifacts/*.AppImage
+            artifacts/*.zip
           if-no-files-found: error
 
   release:

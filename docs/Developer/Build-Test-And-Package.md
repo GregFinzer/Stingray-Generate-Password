@@ -31,11 +31,11 @@ Use the [platform commands](Getting-Started.md#package-the-application) on a mat
 
 | Host | Output in `artifacts/` |
 | --- | --- |
-| Windows | ZIP with the executable and MSVC symbols; PortableApps.com installer |
+| Windows | ZIP with the executable and MSVC symbols |
 | Mac | ZIP with the app bundle and a separate dSYM ZIP |
-| Linux | Executable AppImage; Flatpak bundle |
+| Linux | Executable AppImage |
 
-To build the extra formats locally, install Flatpak and flatpak-builder on Linux and run `bash packaging/build-flatpak.sh`. On Windows, after the matching MSVC build, run `./packaging/build-portableapps.ps1 -Architecture x86_64` (or `arm64`) in PowerShell. See [Build releases](GitHub-Actions-Workflows.md#build-releases) for requirements.
+Flatpak and PortableApps.com are built separately, never in the release pipeline. See [Manual Packaging and Store Submission](Manual-Packaging.md) for building on Windows, testing, attaching the portable installer to GitHub Releases, and submitting to stores.
 
 After CI passes on a merge into `main`, **Build releases** builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
 

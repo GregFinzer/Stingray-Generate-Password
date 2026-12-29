@@ -44,9 +44,9 @@ function gh() {
     test "$8" = "--notes-file"
     cat "$9"
     shift 9
-    test "$#" = 13
-    diff <(printf '%s\n' "$@" | sort) <(find artifacts -type f | sort)
-    (cd artifacts && sha256sum --check --quiet SHA256SUMS)
+    test "$#" = 9
+    diff <(printf '%s\n' "$@" | sort) <(find artifacts -maxdepth 1 -type f \( -name '*.AppImage' -o -name '*.zip' -o -name SHA256SUMS \) | sort)
+    (cd artifacts && test "$(wc -l < SHA256SUMS)" = 8 && sha256sum --check --quiet SHA256SUMS)
 }
 export -f gh
 export GITHUB_SERVER_URL=https://example.org GITHUB_REPOSITORY=owner/repo GITHUB_RUN_ID=456 CI_RUN_ID=123
@@ -55,11 +55,11 @@ git switch -q main
 git merge --no-ff -qm 'Merge feature' origin/feature
 mkdir artifacts
 for cpu in arm64 x86_64; do
-    for file in Linux-$cpu.AppImage Linux-$cpu.flatpak Windows-$cpu.zip Windows-$cpu.paf.exe Mac-$cpu.zip Mac-$cpu.dSYM.zip; do
+    for file in Linux-$cpu.AppImage Windows-$cpu.zip Mac-$cpu.zip Mac-$cpu.dSYM.zip; do
         echo "$file" > "artifacts/Stingray-Generate-Password-$file"
     done
 done
-for asset in Windows-arm64.zip Windows-x86_64.paf.exe Linux-arm64.flatpak; do
+for asset in Windows-arm64.zip Windows-x86_64.zip Linux-arm64.AppImage Mac-x86_64.dSYM.zip; do
     missing="artifacts/Stingray-Generate-Password-$asset"
     mv "$missing" pending
     if GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" 2>error; then exit 1; fi
@@ -69,6 +69,9 @@ done
 GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" > first
 grep -qx -- '- initial' first
 grep -Fxq '[CI test results](https://example.org/owner/repo/actions/runs/123)' first
+# Manual packages may exist locally but must never be uploaded or checksummed by the release script.
+echo manual > artifacts/Stingray-Generate-Password-Windows-x86_64.paf.exe
+echo manual > artifacts/Stingray-Generate-Password-Linux-x86_64.flatpak
 git tag previous
 git switch -qc next-feature
 git commit --allow-empty -qm 'Next change'
@@ -78,4 +81,4 @@ GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" > second
 grep -qx -- '- Next change' second
 if grep -q 'initial' second; then exit 1; fi
 grep -Fxq '[CI test results](https://example.org/owner/repo/actions/runs/123)' second
-echo 'test result: ok. Verified revision, first release and subsequent release.'
+echo 'test result: ok. Verified revision, first and subsequent releases, and exclusion of manual packages.'

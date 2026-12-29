@@ -61,8 +61,10 @@ To run one test, select **Run Test** above it in VS Code or the gutter arrow in 
 
 Run the matching command on the target OS. Replace `x86_64` with `arm64` for an ARM build.
 
-- **Windows** — `bash packaging/build-releases.sh windows-x86_64`; then run `./packaging/build-portableapps.ps1 -Architecture x86_64` in PowerShell for the PortableApps.com installer.
-- **Linux** — `bash packaging/build-releases.sh linux-x86_64`; `bash packaging/build-flatpak.sh` builds a Flatpak for the host architecture.
+- **Windows** — `bash packaging/build-releases.sh windows-x86_64`.
+- **Linux** — `bash packaging/build-releases.sh linux-x86_64`.
 - **Mac** — `bash packaging/build-releases.sh mac-x86_64`
+
+For optional Flatpak and PortableApps.com builds, see [Manual Packaging and Store Submission](Manual-Packaging.md).
 
 See [Build, Test and Package](Build-Test-And-Package.md) for release checks, artifacts and documentation previews.

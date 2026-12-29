@@ -21,8 +21,8 @@ if git rev-parse --verify --quiet "refs/tags/$version" >/dev/null; then
 fi
 
 assets=(
-    Stingray-Generate-Password-Linux-{x86_64,arm64}{.AppImage,.flatpak}
-    Stingray-Generate-Password-Windows-{x86_64,arm64}{.zip,.paf.exe}
+    Stingray-Generate-Password-Linux-{x86_64,arm64}.AppImage
+    Stingray-Generate-Password-Windows-{x86_64,arm64}.zip
     Stingray-Generate-Password-Mac-{x86_64,arm64}{,.dSYM}.zip
 )
 (
