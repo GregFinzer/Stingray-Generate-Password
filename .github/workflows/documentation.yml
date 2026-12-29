@@ -5,26 +5,17 @@ on:
     workflows: [CI]
     branches: [main]
     types: [completed]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
 
 jobs:
-  manual-coverage:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/tests.yml
-
   build:
-    needs: manual-coverage
     if: >-
-      !cancelled() && needs.manual-coverage.result != 'failure' &&
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_sha == github.sha))
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha == github.sha
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +35,7 @@ jobs:
           name: test-results
           path: reports
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+          run-id: ${{ github.event.workflow_run.id }}
       - name: Publish the measured coverage badge
         if: github.ref == 'refs/heads/main'
         run: |
