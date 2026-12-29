@@ -5,6 +5,8 @@ mod diagnostics;
 mod dictionary;
 mod failure;
 mod generator;
+#[cfg(target_os = "linux")]
+mod linux_identity;
 mod options;
 mod storage;
 mod syllables;
@@ -58,6 +60,10 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
     {
         use gtk::prelude::*;
         use tao::platform::unix::WindowExtUnix;
+
+        if let Some(icon) = window.gtk_window().icon() {
+            gtk::Window::set_default_icon(&icon);
+        }
 
         if let Some(screen) = WidgetExt::screen(window.gtk_window()) {
             let provider = gtk::CssProvider::new();
@@ -195,12 +201,22 @@ fn dispatch(desktop: &mut Desktop<desktop::Native>, event: Event<Message>, flow:
 }
 
 fn run(diagnostics: Diagnostics) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    let diagnostics = {
+        let mut diagnostics = diagnostics;
+        if linux_identity::prepare().is_err() {
+            diagnostics.record("Could not register Linux desktop icon");
+        }
+        diagnostics
+    };
     let events = {
         let mut builder = tao::event_loop::EventLoopBuilder::with_user_event();
         #[cfg(target_os = "linux")]
-        if std::env::var_os("FLATPAK_ID").is_some() {
+        {
             use tao::platform::unix::EventLoopBuilderExtUnix;
-            builder.with_app_id("io.github.GregFinzer.StingrayGeneratePassword");
+            let app_id = linux_identity::application_id();
+            gtk::glib::set_prgname(Some(app_id));
+            builder.with_app_id(app_id);
         }
         builder.build()
     };
