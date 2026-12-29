@@ -55,7 +55,7 @@ The project does not publish tested minimum OS, disk or RAM requirements. The fo
 
 - **Windows** — Windows 10 or 11, 50 MB free disk and 512 MB available RAM. Windows 11 includes [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution). Most Windows 10 systems have it. Install the [Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) if missing.
 - **Mac** — macOS 12 or newer with built-in WebKit, 50 MB free disk and 512 MB available RAM.
-- **Linux** — Ubuntu 24.04 or a compatible desktop distribution, 50 MB free disk and 512 MB available RAM. Install GTK 3, WebKitGTK 4.1 and FUSE from your distribution. On Ubuntu 24.04 run `sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0 libfuse2t64`.
+- **Linux** — Ubuntu 24.04 or a compatible desktop distribution, 50 MB free disk and 512 MB available RAM. Native packages declare their dependencies. For the AppImage, install GTK 3, WebKitGTK 4.1 and FUSE. On Ubuntu 24.04 run `sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0 libfuse2t64`.
 
 ## Installation
 
@@ -64,7 +64,27 @@ Choose the package for your OS and processor from [GitHub Releases](https://gith
 - **Windows** — Extract the Windows ZIP into a folder you can write to. Double-click `Stingray Generate Password.exe`.
 - **Windows PortableApps (when manually published)** — Run the matching `.paf.exe` installer and select a portable folder or your PortableApps.com Platform directory. Launch using `StingrayGeneratePasswordPortable.exe`. The host still needs WebView2. Settings, logs and WebView data stay in the portable `Data` directory.
 - **Mac** — Extract the Mac ZIP, move `Stingray Generate Password.app` into Applications and open it. Choose arm64 for Apple silicon or x86_64 for Intel. The packaging script uses ad hoc signing, so macOS may block the first launch.
-- **Linux** — Open a terminal in the download folder. Run `chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage` and then `./Stingray-Generate-Password-Linux-x86_64.AppImage`. Substitute `arm64` on ARM systems. Alternatively, if you have built or obtained a Flatpak bundle, install it using `flatpak install --user ./Stingray-Generate-Password-Linux-x86_64.flatpak` (ensure Flathub is configured for its GNOME runtime). Launch using `flatpak run io.github.GregFinzer.StingrayGeneratePassword`.
+
+### Linux
+
+Run the command for your distribution in the download folder. Replace `x86_64` with `arm64` on ARM64 systems.
+
+| Distribution | Install command |
+| --- | --- |
+| Debian or Ubuntu | `sudo apt install ./Stingray-Generate-Password-Linux-x86_64.deb` |
+| Fedora | `sudo dnf install ./Stingray-Generate-Password-Linux-x86_64.rpm` |
+| Arch Linux | `sudo pacman -U ./Stingray-Generate-Password-Linux-x86_64.pkg.tar.zst` |
+
+After installation, open **Stingray Generate Password** from the applications menu or run `stingray-generate-password`.
+
+To run the AppImage without installing a package, use these commands.
+
+```bash
+chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage
+./Stingray-Generate-Password-Linux-x86_64.AppImage
+```
+
+For a manually built Flatpak, configure Flathub for the GNOME runtime, then run `flatpak install --user ./Stingray-Generate-Password-Linux-x86_64.flatpak`. Launch it with `flatpak run io.github.GregFinzer.StingrayGeneratePassword`.
 
 Flatpak and PortableApps.com are optional manual packages; they are not built by the release pipeline. See [Manual Packaging and Store Submission](docs/Developer/Manual-Packaging.md) for instructions.
 
