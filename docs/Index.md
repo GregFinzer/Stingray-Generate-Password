@@ -7,8 +7,9 @@
 - [Architecture](Developer/Architecture.md)
 - [Environment Setup](Developer/Environment-Setup.md)
 - [Getting Started](Developer/Getting-Started.md)
-- [License](https://github.com/GregFinzer/Stingray-Generate-Password/blob/main/LICENSE)
 - [Build, Test and Package](Developer/Build-Test-And-Package.md)
+- [GitHub Actions Workflows](Developer/GitHub-Actions-Workflows.md)
+- [License](https://github.com/GregFinzer/Stingray-Generate-Password/blob/main/LICENSE)
 
 ## User Documentation
 

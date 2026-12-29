@@ -115,5 +115,6 @@ The default file uses inclusive minimum and maximum pairs. For compatibility, lo
 - [Environment Setup](docs/Developer/Environment-Setup.md)
 - [Getting Started](docs/Developer/Getting-Started.md)
 - [Build, Test and Package](docs/Developer/Build-Test-And-Package.md)
+- [GitHub Actions Workflows](docs/Developer/GitHub-Actions-Workflows.md)
 - [License](LICENSE)
 - [**Full Documentation**](https://gregfinzer.github.io/Stingray-Generate-Password/)
