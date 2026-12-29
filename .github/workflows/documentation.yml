@@ -17,8 +17,6 @@ jobs:
   manual-coverage:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/tests.yml
-    with:
-      full: true
 
   build:
     needs: manual-coverage

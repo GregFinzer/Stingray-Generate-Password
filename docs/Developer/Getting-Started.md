@@ -6,7 +6,7 @@ Follow [Environment Setup](Environment-Setup.md) first. Open the directory conta
 
 - Rust 2024 implements a single desktop binary and its password rules.
 - Tao manages the native window. Wry renders embedded HTML, CSS and plain JavaScript.
-- Rust unit tests and Node's built-in test runner cover application logic and form behavior. Linux coverage uses LLVM and Xvfb.
+- Rust unit tests and Node's built-in test runner cover application logic and form behavior. Linux coverage uses LLVM.
 - Bash packages releases. Python collects coverage and MkDocs Material builds the documentation.
 
 ## Packages

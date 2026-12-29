@@ -1,6 +1,7 @@
 name: Increment revision
 on:
   pull_request:
+    branches: [main]
     types: [opened]
 permissions:
   contents: read
@@ -8,7 +9,7 @@ jobs:
   revision:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      !contains(fromJSON('["main","qa","develop"]'), github.head_ref)
+      github.head_ref != 'main'
     runs-on: ubuntu-24.04
     steps:
       # Only run the trusted base script. Read PR manifests as blobs.

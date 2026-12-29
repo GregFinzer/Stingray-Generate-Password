@@ -37,22 +37,22 @@ with open("Cargo.toml", "rb") as manifest, open("Cargo.lock", "rb") as lock:
 PY
 
 function gh() {
-    if [[ "$1 $2" == "run list" ]]; then
-        echo https://example.org/qa
-    else
-        test "$1 $2" = "release create"
-        test "$3" = "$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)"
-        test "$8" = "--notes-file"
-        cat "$9"
-        shift 9
-        test "$#" = 9
-        diff <(printf '%s\n' "$@" | sort) <(find artifacts -type f | sort)
-        (cd artifacts && sha256sum --check --quiet SHA256SUMS)
-    fi
+    test "$1 $2" = "release create"
+    test "$3" = "$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)"
+    test "$4" = "--target"
+    test "$5" = "$GITHUB_SHA"
+    test "$8" = "--notes-file"
+    cat "$9"
+    shift 9
+    test "$#" = 9
+    diff <(printf '%s\n' "$@" | sort) <(find artifacts -type f | sort)
+    (cd artifacts && sha256sum --check --quiet SHA256SUMS)
 }
 export -f gh
+export GITHUB_SERVER_URL=https://example.org GITHUB_REPOSITORY=owner/repo GITHUB_RUN_ID=123
+GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" | grep -q 'Skipping release'
 git switch -q main
-git merge --no-ff -qm 'Merge qa' origin/feature
+git merge --no-ff -qm 'Merge feature' origin/feature
 mkdir artifacts
 for cpu in arm64 x86_64; do
     for file in Linux-$cpu.AppImage Windows-$cpu.zip Mac-$cpu.zip Mac-$cpu.dSYM.zip; do
@@ -66,14 +66,14 @@ grep -q 'Missing or empty release asset' error
 mv pending "$missing"
 GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" > first
 grep -qx -- '- initial' first
-grep -q 'QA test results.*https://example.org/qa' first
+grep -Fxq '[CI test results](https://example.org/owner/repo/actions/runs/123)' first
 git tag previous
-git switch -qc qa
+git switch -qc next-feature
 git commit --allow-empty -qm 'Next change'
 git switch -q main
-git merge --no-ff -qm 'Merge qa again' qa
+git merge --no-ff -qm 'Merge next-feature' next-feature
 GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" > second
 grep -qx -- '- Next change' second
 if grep -q 'initial' second; then exit 1; fi
-grep -q 'QA test results.*https://example.org/qa' second
+grep -Fxq '[CI test results](https://example.org/owner/repo/actions/runs/123)' second
 echo 'test result: ok. Verified revision, first release and subsequent release.'
