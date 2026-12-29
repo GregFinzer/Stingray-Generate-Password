@@ -6,6 +6,7 @@ use std::{
 };
 
 pub(crate) const NATIVE_ID: &str = "io.github.GregFinzer.StingrayGeneratePassword.Native";
+const INSTALLED_ID: &str = "io.github.GregFinzer.StingrayGeneratePassword.Installed";
 pub(crate) const FLATPAK_ID: &str = "io.github.GregFinzer.StingrayGeneratePassword";
 const GENERATED: &str = "X-Stingray-Generated=true";
 const ICON: &[u8] = include_bytes!("../assets/Icon.png");
@@ -13,6 +14,10 @@ const ICON: &[u8] = include_bytes!("../assets/Icon.png");
 pub(crate) fn application_id() -> &'static str {
     if env::var_os("FLATPAK_ID").is_some() || Path::new("/.flatpak-info").exists() {
         FLATPAK_ID
+    } else if env::current_exe()
+        .is_ok_and(|exe| exe == Path::new("/usr/bin/stingray-generate-password"))
+    {
+        INSTALLED_ID
     } else {
         NATIVE_ID
     }
@@ -21,7 +26,7 @@ pub(crate) fn application_id() -> &'static str {
 /// Registers only a per-user, hidden fallback for uninstalled Linux builds.
 /// Flatpak and existing desktop integrations supply their own identity.
 pub(crate) fn prepare() -> io::Result<()> {
-    if application_id() == FLATPAK_ID {
+    if application_id() != NATIVE_ID {
         return Ok(());
     }
     let data = dirs::data_dir().ok_or(io::ErrorKind::NotFound)?;
@@ -96,6 +101,19 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> io::Result<()> {
 mod tests {
     #![allow(non_snake_case)]
     use super::*;
+
+    #[test]
+    fn Should_Keep_The_Utilities_Launcher_Separate_From_The_Hidden_Fallback() {
+        let manifest = include_str!("../packaging/nfpm.yaml");
+        let launcher = include_str!("../packaging/stingray-generate-password.desktop");
+        assert_ne!(INSTALLED_ID, NATIVE_ID);
+        assert!(manifest.contains(&format!("/usr/share/applications/{INSTALLED_ID}.desktop")));
+        assert!(manifest.contains(&format!("/apps/{INSTALLED_ID}.png")));
+        assert!(launcher.contains(&format!("Icon={INSTALLED_ID}")));
+        assert!(launcher.contains(&format!("StartupWMClass={INSTALLED_ID}")));
+        assert!(launcher.lines().any(|line| line == "Categories=Utility;"));
+        assert!(!launcher.contains("NoDisplay=true"));
+    }
 
     #[test]
     fn Should_Register_The_Matching_Hidden_Entry_And_Icon() -> io::Result<()> {

@@ -5,6 +5,7 @@ Requires Playwright and Chromium (or a system Chrome executable). The native
 file-save and fatal startup dialogs are unchanged and are not replaced here.
 """
 import argparse
+import base64
 import shutil
 import tempfile
 import tomllib
@@ -22,6 +23,8 @@ OPTIONS = dict(length=[15, 20], numbers=[2, 2], specials=[1, 1],
 def capture(page, output):
     ui = ROOT / "ui"
     html = (ui / "index.html").read_text().replace("/*CSS*/", (ui / "theme.css").read_text())
+    logo = base64.b64encode((ROOT / "assets/Icon.png").read_bytes()).decode("ascii")
+    html = html.replace("{{LOGO}}", logo)
     html = html.replace("/*JS*/", "window.ipc={postMessage(){}};" + (ui / "app.js").read_text())
     with (ROOT / "Cargo.toml").open("rb") as file:
         version = tomllib.load(file)["package"]["version"]
@@ -92,6 +95,7 @@ def capture(page, output):
     item("Open-Help", "[data-open=Help]", "right")
     item("View-Log-Files", "nav [data-open=Logs]", "right")
     page.locator("#aboutButton").click()
+    page.locator("#about img").evaluate("image => image.decode()")
     item("License", "[data-open=License]", "right")
     item("Website", "[data-open=Website]", "right")
     item("Close-About", "#about .ok", "left")

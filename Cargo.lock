@@ -2782,6 +2782,7 @@ name = "stingray-generate-password"
 version = "1.0.12"
 dependencies = [
  "arboard",
+ "base64",
  "chrono",
  "dirs",
  "flate2",

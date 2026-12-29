@@ -90,6 +90,8 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
 }
 
 fn application_html(rust_rover: bool) -> String {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
     let test_menu = if rust_rover {
         r#"<button data-action="TestErrorDialog">⚠　Test Error Dialog</button>"#
     } else {
@@ -99,6 +101,10 @@ fn application_html(rust_rover: bool) -> String {
         .replace("<!--RUSTROVER-->", test_menu)
         .replace("/*CSS*/", include_str!("../ui/theme.css"))
         .replace("/*JS*/", include_str!("../ui/app.js"))
+        .replace(
+            "{{LOGO}}",
+            &STANDARD.encode(include_bytes!("../assets/Icon.png")),
+        )
 }
 
 fn webview(

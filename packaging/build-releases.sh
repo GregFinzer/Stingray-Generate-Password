@@ -77,7 +77,7 @@ package_linux() {
     mkdir "$app"
     cp "$release/$binary" "$app/"
     local app_id=io.github.GregFinzer.StingrayGeneratePassword.Native
-    cp "packaging/$binary.desktop" "$app/$app_id.desktop"
+    sed "s/io.github.GregFinzer.StingrayGeneratePassword.Installed/$app_id/g" "packaging/$binary.desktop" > "$app/$app_id.desktop"
     cp assets/Icon.png "$app/$app_id.png"
     ln -s "$app_id.png" "$app/.DirIcon"
     ln -s "$binary" "$app/AppRun"

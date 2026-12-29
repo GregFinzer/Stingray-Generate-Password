@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Stingray Generate Password</title>
 <style>/*CSS*/</style>
 </head>
@@ -73,8 +73,13 @@
 <dialog id="about">
   <h1>Stingray Generate Password</h1>
   <p id="version"></p>
-  <button class="link" data-open="License">License</button>
-  <button class="link" data-open="Website">Website</button>
+  <div class="about-links">
+    <img src="data:image/png;base64,{{LOGO}}" width="112" height="112" alt="">
+    <div>
+      <button class="link" data-open="License">License</button>
+      <button class="link" data-open="Website">Website</button>
+    </div>
+  </div>
   <button class="ok">OK</button>
 </dialog>
 <dialog id="error">
