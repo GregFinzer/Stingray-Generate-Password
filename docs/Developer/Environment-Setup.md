@@ -17,7 +17,7 @@ Packaging uses Bash, `sips`, `iconutil`, `codesign` and `ditto`. Install both ta
 
 ## Linux
 
-Install the packages for one distribution. They include Git, the compiler, GTK 3 and WebKitGTK development headers, plus the AppImage build tools. Packaging needs Bash, curl, GNU coreutils and SquashFS with Zstandard. The first build downloads a checksum-verified AppImage runtime.
+Install the packages for one distribution. They include Git, the compiler, GTK 3 and WebKitGTK development headers, plus the AppImage build tools. Packaging needs Bash, curl, GNU coreutils, tar, gzip and SquashFS with Zstandard. The first build downloads the AppImage runtime and nFPM 2.41.3 into `target/`. The script verifies both SHA-256 checksums on every build.
 
 ### Debian and Ubuntu
 

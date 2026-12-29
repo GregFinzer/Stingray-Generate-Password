@@ -125,7 +125,7 @@ Output: `artifacts/manual/Stingray-Generate-Password-Windows-x86_64.paf.exe` (or
 1. Run the generated installer, select a new portable folder or a test PortableApps.com Platform installation, and launch `StingrayGeneratePasswordPortable.exe`. The computer must have WebView2.
 2. Generate and check passwords, change the theme, close and restart, and move the portable folder to a different location or USB drive before reopening it. Confirm settings and logs remain under `Data` and that no application data is left behind outside the portable folder. Test upgrades and each architecture on matching Windows hardware.
 3. Open [GitHub Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases), choose the matching version, and select **Edit release** (pencil icon). Attach the generated `.paf.exe` file(s) and save the release.
-4. Publish a separate checksum for each manually attached file (or update the release checksum manifest yourself). The automated `SHA256SUMS` covers only the eight automated packages.
+4. Publish a separate checksum for each manually attached file (or update the release checksum manifest yourself). The automated `SHA256SUMS` covers only the 12 automated release files.
 
 ## Submit to Flathub
 

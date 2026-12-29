@@ -81,13 +81,13 @@ Linux runners install the Test suite's Linux libraries plus `squashfs-tools`. Wi
 
 | Matrix target | Files in `artifacts/` |
 | --- | --- |
-| `linux-x86_64` and `linux-arm64` in separate jobs | One AppImage per architecture |
+| `linux-x86_64` and `linux-arm64` in separate jobs | AppImage, `.deb`, `.rpm` and `.pkg.tar.zst` per architecture |
 | `windows-x86_64` and `windows-arm64` in separate jobs | One ZIP per architecture |
-| `mac-x86_64 mac-arm64` in one job | One application ZIP and one debug symbols ZIP (`.dSYM.zip`) per architecture |
+| `mac-x86_64 mac-arm64` in one job | One application ZIP per architecture |
 
-Each job uploads only its AppImage or ZIP files as `Stingray-Generate-Password-${{ matrix.target }}`. **Manual workflow runs stop here.**
+Each job uploads its Linux packages or ZIP files as `Stingray-Generate-Password-${{ matrix.target }}`. **Manual workflow runs stop here.**
 
-After all automatic builds succeed, the release job downloads and merges the five package artifacts into `artifacts/` and runs `bash scripts/release.sh`. The script skips commits without a second parent. For a merge commit, it reads the version from `Cargo.toml`, generates notes with `git log`, links to the CI run and verifies the eight required assets. It runs `sha256sum` to create `SHA256SUMS` and `gh release create` to publish the eight files and checksum manifest under the version tag.
+After all automatic builds succeed, the release job downloads and merges the five package artifacts into `artifacts/` and runs `bash scripts/release.sh`. The script skips commits without a second parent. For a merge commit, it reads the version from `Cargo.toml`, generates notes with `git log`, links to the CI run and verifies the 12 required assets. It runs `sha256sum` to create `SHA256SUMS` and `gh release create` to publish the 12 files and checksum manifest under the version tag.
 
 Flatpak and PortableApps.com builds are **manual only**. The workflow does not install their packaging tools, generate either format, or require their files for a successful release. See [Manual Packaging and Store Submission](Manual-Packaging.md) for Windows build instructions, manual release attachment and store submission.
 

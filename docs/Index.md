@@ -2,6 +2,20 @@
 
 **Repository: <https://github.com/GregFinzer/Stingray-Generate-Password>**
 
+## Description
+
+<table>
+  <tr>
+    <td width="180" valign="top">
+      <img src="images/Logo.png" alt="Stingray Generate Password logo" width="160">
+    </td>
+    <td valign="top">
+      <p>Stingray Generate Password creates passwords locally on Windows, macOS and Linux. You can generate a batch or check an existing password against the same rules.</p>
+      <p><strong>Readable Nonsense</strong> is the default word style. It combines consonants or consonant pairs with vowels to make words you can sound out, such as <code>Fritalo</code> and <code>Brenosu</code>. Each word has 3–16 letters, starts with a capital and may end in a consonant. The generator rejects words found in its bundled English or popular word lists. Choose how many words to combine and where to put digits and symbols.</p>
+    </td>
+  </tr>
+</table>
+
 ## Developer Documentation
 
 - [Architecture](Developer/Architecture.md)

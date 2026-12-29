@@ -49,7 +49,11 @@ jobs:
           name: Stingray-Generate-Password-${{ matrix.target }}
           path: |
             artifacts/*.AppImage
-            artifacts/*.zip
+            artifacts/*.deb
+            artifacts/*.rpm
+            artifacts/*.pkg.tar.zst
+            artifacts/*-x86_64.zip
+            artifacts/*-arm64.zip
           if-no-files-found: error
 
   release:

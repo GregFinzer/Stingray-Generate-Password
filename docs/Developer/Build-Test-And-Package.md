@@ -32,12 +32,14 @@ Use the [platform commands](Getting-Started.md#package-the-application) on a mat
 | Host | Output in `artifacts/` |
 | --- | --- |
 | Windows | ZIP with the executable and MSVC symbols |
-| Mac | ZIP with the app bundle and a separate dSYM ZIP |
-| Linux | Executable AppImage |
+| Mac | ZIP with the app bundle |
+| Linux | AppImage, Debian `.deb`, Fedora `.rpm` and Arch Linux `.pkg.tar.zst` |
+
+For each Linux target, the script uses the same release binary for all four formats. nFPM reads the package metadata and distribution dependencies from the template in `packaging/nfpm.yaml`. The native packages install `/usr/bin/stingray-generate-password`, a desktop launcher, the application icon and the license.
 
 Flatpak and PortableApps.com are built separately, never in the release pipeline. See [Manual Packaging and Store Submission](Manual-Packaging.md) for building on Windows, testing, attaching the portable installer to GitHub Releases, and submitting to stores.
 
-After CI passes on a merge into `main`, **Build releases** builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages, Mac debug symbols and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
+After CI passes on a merge into `main`, **Build releases** builds x86_64 and ARM64 packages for all three platforms. It publishes the release with the packages and `SHA256SUMS` only after all six builds succeed. To build the same artifacts without publishing a release, select **Actions → Build releases → Run workflow** on GitHub. Install or extract each package on a matching system, generate a batch, check a result and restart to verify settings persistence.
 
 ## Refresh packaging icons
 
