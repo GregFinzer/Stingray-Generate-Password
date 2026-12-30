@@ -22,7 +22,7 @@ fi
 
 assets=(
     Stingray-Generate-Password-Linux-{x86_64,arm64}.{AppImage,deb,rpm,pkg.tar.zst}
-    Stingray-Generate-Password-Windows-{x86_64,arm64}.zip
+    Stingray-Generate-Password-Windows-{x86_64,arm64}{.zip,-Installer.exe}
     Stingray-Generate-Password-Mac-{x86_64,arm64}.zip
 )
 (

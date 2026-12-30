@@ -7,7 +7,7 @@ Install the tools for your host, then choose either editor. The release workflow
 1. Install [Git for Windows](https://git-scm.com/download/win) with Git Bash. Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with **Desktop development with C++**, MSVC and the Windows SDK. Include ARM64 build tools for ARM packages.
 2. Run [rustup-init.exe](https://rustup.rs/) and accept the stable MSVC toolchain. Reopen the terminal. Install the [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) if missing.
 3. Run the [VS Code Windows installer](https://code.visualstudio.com/download) with **Add to PATH**, or install [RustRover](https://www.jetbrains.com/rust/download/) using its Windows installer.
-4. For packaging, use Git Bash with `zip` or Windows `tar.exe`. For the ARM64 target run `rustup target add aarch64-pc-windows-msvc`.
+4. For MSVC installers, install [Inno Setup 6](https://jrsoftware.org/isdl.php) (6.3 or later) and add its directory to PATH so Git Bash can find `ISCC.exe`. For packaging, use Git Bash with `zip` or Windows `tar.exe`. For the ARM64 target run `rustup target add aarch64-pc-windows-msvc`.
 
 ## Mac
 

@@ -95,6 +95,13 @@ package_windows() {
         local pdb="${binary//-/_}.pdb"
         cp "$release/$pdb" "$stage/$pdb"
         files+=("$pdb")
+        if [[ ${RUNNER_OS:-} == Windows || $OSTYPE == msys* ]]; then
+            local installer="${package%.zip}-Installer.exe"
+            ISCC.exe "-DAppVersion=$version" "-DCpu=$cpu" "-DArchitecture=${cpu/x86_64/x64os}" \
+                "-DStage=$(cygpath -aw "$stage")" "-O$(cygpath -aw "$stage")" packaging/windows.iss
+            test -s "$installer"
+            mv "$installer" "$out/"
+        fi
     fi
     if [[ "$platform" == pc-windows-gnullvm ]]; then
         local loader="" candidate

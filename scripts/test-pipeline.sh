@@ -44,7 +44,7 @@ function gh() {
     test "$8" = "--notes-file"
     cat "$9"
     shift 9
-    test "$#" = 13
+    test "$#" = 15
     diff <(printf '%s\n' "$@" | sort) <(sort expected-assets)
     diff <(awk '{print "artifacts/" $2}' artifacts/SHA256SUMS | sort) <(grep -v '/SHA256SUMS$' expected-assets | sort)
     (cd artifacts && sha256sum --check --quiet SHA256SUMS)
@@ -57,13 +57,13 @@ git merge --no-ff -qm 'Merge feature' origin/feature
 mkdir artifacts
 echo artifacts/SHA256SUMS > expected-assets
 for cpu in arm64 x86_64; do
-    for file in Linux-$cpu.{AppImage,deb,rpm,pkg.tar.zst} Windows-$cpu.zip Mac-$cpu.zip; do
+    for file in Linux-$cpu.{AppImage,deb,rpm,pkg.tar.zst} Windows-$cpu{.zip,-Installer.exe} Mac-$cpu.zip; do
         path="artifacts/Stingray-Generate-Password-$file"
         echo "$file" > "$path"
         echo "$path" >> expected-assets
     done
 done
-for asset in Windows-arm64.zip Windows-x86_64.zip Linux-{arm64,x86_64}.{AppImage,deb,rpm,pkg.tar.zst} Mac-{arm64,x86_64}.zip; do
+for asset in Windows-{arm64,x86_64}{.zip,-Installer.exe} Linux-{arm64,x86_64}.{AppImage,deb,rpm,pkg.tar.zst} Mac-{arm64,x86_64}.zip; do
     missing="artifacts/Stingray-Generate-Password-$asset"
     mv "$missing" pending
     if GITHUB_SHA=$(git rev-parse HEAD) bash "$root/scripts/release.sh" 2>error; then exit 1; fi
