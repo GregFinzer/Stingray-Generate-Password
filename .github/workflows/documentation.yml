@@ -29,7 +29,7 @@ jobs:
         run: |
           python -m mkdocs build --strict
           grep -Fq 'Repository: <a href="https://github.com/GregFinzer/Stingray-Generate-Password"' target/site/index.html
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: github.ref == 'refs/heads/main'
         with:
           name: test-results

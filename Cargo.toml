@@ -1,6 +1,6 @@
 [package]
 name = "stingray-generate-password"
-version = "1.0.14"
+version = "1.0.15"
 edition = "2024"
 repository = "https://github.com/GregFinzer/Stingray-Generate-Password"
 homepage = "https://gregfinzer.github.io/Stingray-Generate-Password/"
@@ -17,7 +17,7 @@ rand = "0.9"
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 tao = "0.37.2"
 tempfile = "3"
 unicode_categories = "0.1"
