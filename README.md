@@ -61,7 +61,7 @@ The project does not publish tested minimum OS, disk or RAM requirements. The fo
 
 Choose the package for your OS and processor from [GitHub Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases). If no release is available, download the corresponding artifact from a successful [Build releases run](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml) and extract the outer archive, or [build from source](docs/Developer/Getting-Started.md).
 
-- **Windows** — Extract the Windows ZIP into a folder you can write to. Double-click `Stingray Generate Password.exe`.
+- **Windows** — Run the `-Installer.exe` for x86_64 (Intel or AMD) or arm64 (Windows on Arm), then open Stingray Generate Password from the Start menu. To run without installing, extract the matching ZIP and double-click `Stingray Generate Password.exe`.
 - **Windows PortableApps (when manually published)** — Run the matching `.paf.exe` installer and select a portable folder or your PortableApps.com Platform directory. Launch using `StingrayGeneratePasswordPortable.exe`. The host still needs WebView2. Settings, logs and WebView data stay in the portable `Data` directory.
 - **Mac** — Extract the Mac ZIP, move `Stingray Generate Password.app` into Applications and open it. Choose arm64 for Apple silicon or x86_64 for Intel. The packaging script uses ad hoc signing, so macOS may block the first launch.
 

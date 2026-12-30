@@ -31,7 +31,7 @@ Use the [platform commands](Getting-Started.md#package-the-application) on a mat
 
 | Host | Output in `artifacts/` |
 | --- | --- |
-| Windows | ZIP with the executable and MSVC symbols |
+| Windows | Per-user `-Installer.exe` installer and ZIP with the executable and MSVC symbols |
 | Mac | ZIP with the app bundle |
 | Linux | AppImage, Debian `.deb`, Fedora `.rpm` and Arch Linux `.pkg.tar.zst` |
 
