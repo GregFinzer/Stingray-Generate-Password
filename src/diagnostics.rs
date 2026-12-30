@@ -65,7 +65,9 @@ fn linux_session() -> String {
 }
 
 fn memory_usage() -> (String, String) {
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return (UNKNOWN.into(), UNKNOWN.into());
+    };
     system.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
     let pid = Pid::from_u32(std::process::id());
     system.refresh_processes_specifics(
@@ -94,7 +96,9 @@ fn is_rust_rover(name: &str) -> bool {
 
 fn launched_by_rust_rover() -> bool {
     let refresh = RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing());
-    let system = System::new_with_specifics(refresh);
+    let Ok(system) = System::new_with_specifics(refresh) else {
+        return false;
+    };
     let mut pid = Pid::from_u32(std::process::id());
     let mut visited = HashSet::new();
     while visited.insert(pid) {
@@ -301,14 +305,14 @@ Column Number: {column}
 
     fn environment(uptime: std::time::Duration, theme: &str) -> String {
         let version = env!("CARGO_PKG_VERSION");
-        let os = System::long_os_version().unwrap_or_else(|| env::consts::OS.into());
+        let os = System::long_os_version().unwrap_or_else(|_| env::consts::OS.into());
         let arch = env::consts::ARCH;
         let backend = wry::webview_version().unwrap_or_else(|_| UNKNOWN.into());
         let commit = option_env!("GIT_SHA").unwrap_or(UNKNOWN);
         let compiler = option_env!("RUST_VERSION").unwrap_or(UNKNOWN);
         let target = env!("BUILD_TARGET");
         let installation = installation();
-        let kernel = System::kernel_version().unwrap_or_else(|| UNKNOWN.into());
+        let kernel = System::kernel_version().unwrap_or_else(|_| UNKNOWN.into());
         let session = linux_session();
         let os_arch = System::cpu_arch();
         let processors =
