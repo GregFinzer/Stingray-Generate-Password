@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+
+{% block scripts %}
+  {# Link the source blocks before Material replaces them with rendered diagrams. #}
+  <script src="{{ 'javascripts/diagrams.js' | url }}"></script>
+  {{ super() }}
+{% endblock %}

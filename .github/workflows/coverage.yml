@@ -1,28 +1,88 @@
-name: Rust coverage
-
-on: [push, pull_request]
-
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
-
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  coverage:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  quality:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Linux build and test dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev xvfb xauth
-          rustup component add llvm-tools-preview
-      - name: Test form validation
-        run: node --test --test-concurrency=2 ui/tests/*.test.js
-      - name: Test and enforce 90% line coverage
-        run: python3 scripts/coverage.py
-      - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: rust-coverage
-          path: |
-            target/coverage/html
-            target/coverage/lcov.info
+          persist-credentials: false
+      - run: cargo fmt --all -- --check
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
+
+  codeql:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: rust,javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          output: sarif-results
+      - name: Fail on CodeQL findings
+        run: |
+          # jq -e uses the last output as the exit status. Print each finding first.
+          jq -se '
+            [.[].runs[].results[]?] |
+            (.[] | {ruleId, location: .locations[0].physicalLocation, message: .message.text}),
+            (length == 0)
+          ' sarif-results/*.sarif
+
+  gitleaks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  validate:
+    if: always()
+    needs: [tests, quality, codeql, gitleaks]
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a newer application version
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/revision.py --check "$BASE"

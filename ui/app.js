@@ -49,9 +49,14 @@ function updateWords() {
   row.querySelectorAll("input").forEach(input => input.disabled = disabled);
 }
 
-function restore({options, dark}) {
-  byId("dark").checked = dark;
-  document.body.classList.toggle("dark", dark);
+function applyTheme(theme) {
+  byId("theme").value = theme;
+  document.body.classList.toggle("dark", theme === "Dark");
+  document.body.classList.toggle("silver", theme === "Silver");
+}
+
+function restore({options, theme}) {
+  applyTheme(theme);
   for (const [key, value] of Object.entries(options)) {
     if (Array.isArray(value)) {
       byId(key + "Minimum").value = value[0];
@@ -194,9 +199,9 @@ function bindControls() {
     const remaining = validationErrors(marked.has("candidate"));
     showErrors(remaining.filter(error => error.ids.every(id => marked.has(id))), false);
   };
-  byId("dark").onchange = event => {
-    document.body.classList.toggle("dark", event.target.checked);
-    send("Theme", event.target.checked);
+  byId("theme").onchange = event => {
+    applyTheme(event.target.value);
+    send("Theme", event.target.value);
   };
   byId("generate").onclick = () => {
     if (!validate(false)) return;

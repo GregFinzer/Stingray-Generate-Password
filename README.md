@@ -1,159 +1,157 @@
 # Stingray Generate Password
 
-A desktop password generator and rule checker for Windows, macOS and Linux.
-The application uses Rust, Tao and Wry. The interface, icon and
-[English word lists](WORDLISTS.md) are embedded in the executable.
-Generation and checking work offline.
+## Description
 
-## Using the application
+<table>
+  <tr>
+    <td width="180" valign="top">
+      <img src="docs/images/Logo.png" alt="Stingray Generate Password logo" width="160">
+    </td>
+    <td valign="top">
+      <p>Stingray Generate Password creates passwords locally on Windows, macOS and Linux. You can generate a batch or check an existing password against the same rules.</p>
+      <p><strong>Readable Nonsense</strong> is the default word style. It combines consonants or consonant pairs with vowels to make words you can sound out, such as <code>Fritalo</code> and <code>Brenosu</code>. Each word has 3–16 letters, starts with a capital and may end in a consonant. The generator rejects words found in its bundled English or popular word lists. Choose how many words to combine and where to put digits and symbols.</p>
+    </td>
+  </tr>
+</table>
 
-Choose a word style and enter minimum and maximum counts. Each word
-starts with one uppercase letter. **Unreadable** mixes individual letters
-and disables the word count. **Readable Nonsense** builds syllables and
-rejects dictionary words. **All Words** uses both dictionaries and
-**Popular Words** uses the shorter curated list.
+## Pipelines
 
-Choose Left, Center, Random or Right for numbers and symbols. Set the
-special character minimum to zero and clear the symbol list to omit
-symbols. The maximum length is 1,024 characters and the maximum batch
-is 10,000 passwords.
+[Repository](https://github.com/GregFinzer/Stingray-Generate-Password) · [Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases)
 
-**Generate Passwords** runs in the background. **Copy all** puts the
-batch on the system clipboard. **Clear** clears both fields in the app
-and leaves the system clipboard alone. **Check** tests the masked input
-against the current rules. It does not estimate password strength.
+[![Rust unit coverage](https://gregfinzer.github.io/Stingray-Generate-Password/coverage.svg)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush)
+[![Publish documentation](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml/badge.svg?branch=main&event=workflow_run)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/documentation.yml)
+[![Build releases](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml/badge.svg?branch=main&event=workflow_run)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml)
 
-## Building
+| Branch | Build | Test results |
+| --- | --- | --- |
+| `main` | [![main build](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml/badge.svg?branch=main&event=push)](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush) | [View main results](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/coverage.yml?query=branch%3Amain+event%3Apush) |
 
-Use stable Rust with the 2024 edition and Cargo. Open the directory
-containing `Cargo.toml` in RustRover or use the commands below.
+Open feature PRs against `main`. The revision workflow increments the Cargo revision on same-repository branches. CI runs Rust unit tests and pipeline integration tests, then publishes a summary and a downloadable `test-results` artifact. UI tests are optional local checks.
 
-- Windows MSVC needs the C++ build tools, Windows SDK and WebView2 runtime.
-- Windows x64 GNU needs MinGW binutils including dlltool and the WebView2
-  runtime. Run `./build-windows-gnu.ps1 -Release` in PowerShell to build
-  and place WebView2Loader.dll beside the executable. Omit `-Release` for
-  a debug build before using Cargo Run in RustRover.
-- Linux needs GTK 3 and WebKitGTK 4.1 development packages. On Debian or
-  Ubuntu install `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
-  libxdo-dev`. The file picker uses the desktop portal.
-- macOS uses the system WebKit and Xcode command line tools.
+The main build badge tracks CI validation. Once it passes, GitHub Pages publishes the documentation and measured Rust line coverage while a separate workflow builds the packages. Use a merge commit to publish a release tagged with the application version.
 
-```sh
-cargo run --locked
-cargo build --release --locked
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo test --workspace --release
-```
+[Pipeline setup and merge requirements](docs/Developer/Build-Test-And-Package.md#pipeline-setup)
 
-Run the form validation tests with Node.js 20 or later using `node --test --test-concurrency=2 ui/tests/*.test.js`.
+## Screenshot
 
-## Password generation performance
+![Stingray Generate Password in dark mode with Readable Nonsense selected](docs/images/Dark-Mode.png)
 
-Run the four word styles one at a time to see their individual timings.
+## Top Features
 
-```sh
-cargo test --release Should_Generate_10000 -- --nocapture --test-threads=1
-```
+- [Choose Readable Nonsense, Popular Words, All Words or Unreadable](docs/User/Main-Page.md#word-style)
+- [Set minimum and maximum lengths and character counts](docs/User/Main-Page.md#minimum-length)
+- [Choose where digits and symbols appear](docs/User/Main-Page.md#number-position)
+- [Limit special characters to those a site accepts](docs/User/Main-Page.md#valid-special-characters)
+- [Generate up to 10,000 passwords at once](docs/User/Main-Page.md#passwords-to-generate)
+- [Copy the entire batch](docs/User/Main-Page.md#copy-all)
+- [Check a password against the current rules](docs/User/Main-Page.md#check)
+- [Choose Blue, Dark or Silver themes](docs/User/Themes.md)
 
-Each test requires 10,000 passwords in under one second with all other
-settings at their defaults. Timing includes generator setup and batch
-generation. The tests load the dictionary before timing and check every
-password afterward.
+[**Full Documentation**](https://gregfinzer.github.io/Stingray-Generate-Password/)
 
-## Unit test coverage
+## System Requirements
 
-On Ubuntu, install the Linux build dependencies above, then run
+The project does not publish tested minimum OS, disk or RAM requirements. The following are planning estimates for x86-64 and ARM64. Allow extra space for dependencies, logs and the WebView cache.
 
-```sh
-sudo apt-get install python3 xvfb xauth
-rustup component add llvm-tools-preview
-python3 scripts/coverage.py
-```
+- **Windows** — Windows 10 or 11, 50 MB free disk and 512 MB available RAM. Windows 11 includes [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution). Most Windows 10 systems have it. Install the [Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) if missing.
+- **Mac** — macOS 12 or newer with built-in WebKit, 50 MB free disk and 512 MB available RAM.
+- **Linux** — Ubuntu 24.04 or a compatible desktop distribution, 50 MB free disk and 512 MB available RAM. Native packages declare their dependencies. For the AppImage, install GTK 3, WebKitGTK 4.1 and FUSE. On Ubuntu 24.04 run `sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0 libfuse2t64`.
 
-The script runs the Rust unit tests and a native window test under Xvfb
-with a private clipboard and temporary settings. It measures Linux line
-coverage for Rust code in `src/`, excluding `tests.rs` files. The Wayland
-title bar test requires a Wayland session and runs separately.
+## Installation
 
-Open `target/coverage/html/index.html` for line-by-line results or import
-`target/coverage/lcov.info` into a coverage viewer. GitHub Actions runs the
-same script on pushes and pull requests, uploads both reports, and fails
-the check if line coverage falls below 90%.
+Choose the package for your OS and processor from [GitHub Releases](https://github.com/GregFinzer/Stingray-Generate-Password/releases). If no release is available, download the corresponding artifact from a successful [Build releases run](https://github.com/GregFinzer/Stingray-Generate-Password/actions/workflows/build-releases.yml) and extract the outer archive, or [build from source](docs/Developer/Getting-Started.md).
 
-## Release packages
+- **Windows** — Run the `-Installer.exe` for x86_64 (Intel or AMD) or arm64 (Windows on Arm), then open Stingray Generate Password from the Start menu. To run without installing, extract the matching ZIP and double-click `Stingray Generate Password.exe`.
+- **Windows PortableApps (when manually published)** — Run the matching `.paf.exe` installer and select a portable folder or your PortableApps.com Platform directory. Launch using `StingrayGeneratePasswordPortable.exe`. The host still needs WebView2. Settings, logs and WebView data stay in the portable `Data` directory.
+- **Mac** — Extract the Mac ZIP, move `Stingray Generate Password.app` into Applications and open it. Choose arm64 for Apple silicon or x86_64 for Intel. The packaging script uses ad hoc signing, so macOS may block the first launch.
 
-For all six builds, select **Actions → Build releases → Run workflow** on
-GitHub. Each job runs the Bash script and uploads its package for download.
-After downloading a Linux artifact, extract it and run `chmod +x *.AppImage`
-in the extraction directory.
+### Linux
 
-For local builds, run `./packaging/build-releases.sh` on the target OS.
-Linux builds the host architecture. Windows and Mac build both by default.
-Pass one or more target names to select specific packages in `artifacts/`.
+Run the command for your distribution in the download folder. Replace `x86_64` with `arm64` on ARM64 systems.
 
-| Target | Package |
+| Distribution | Install command |
 | --- | --- |
-| `linux-x86_64` | Stingray-Generate-Password-Linux-x86_64.AppImage |
-| `linux-arm64` | Stingray-Generate-Password-Linux-arm64.AppImage |
-| `windows-x86_64` | Stingray-Generate-Password-Windows-x86_64.zip |
-| `windows-arm64` | Stingray-Generate-Password-Windows-arm64.zip |
-| `mac-x86_64` | Stingray-Generate-Password-Mac-x86_64.zip |
-| `mac-arm64` | Stingray-Generate-Password-Mac-arm64.zip |
+| Debian or Ubuntu | `sudo apt install ./Stingray-Generate-Password-Linux-x86_64.deb` |
+| Fedora | `sudo dnf install ./Stingray-Generate-Password-Linux-x86_64.rpm` |
+| Arch Linux | `sudo pacman -U ./Stingray-Generate-Password-Linux-x86_64.pkg.tar.zst` |
 
-- Linux needs the build dependencies above, `curl` and `squashfs-tools`.
-  The script verifies and caches the AppImage runtime in `target/appimage/`.
-  The destination system needs GTK 3 and WebKitGTK 4.1.
-- On Windows use Git Bash with Visual Studio C++ tools for x64 and ARM64.
-  Run `rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc`.
-  The ZIP contains the executable and requires WebView2 on the destination.
-- On Mac run `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
-  The ZIP contains an ad hoc signed .app without Apple notarization.
+After installation, open **Stingray Generate Password** from the applications menu or run `stingray-generate-password`.
 
-## Settings and diagnostics
+To run the AppImage without installing a package, use these commands.
 
-The application saves its theme and valid generation settings in
-`StingrayGeneratePassword/settings.json` under the OS configuration
-directory. It uses its own profile, separate from the original .NET app.
-The generated batch and check field are excluded from preferences.
+```bash
+chmod +x Stingray-Generate-Password-Linux-x86_64.AppImage
+./Stingray-Generate-Password-Linux-x86_64.AppImage
+```
 
-**Help → View Log Files** opens the local data directory's
-`StingrayGeneratePassword/Logs` folder. Up to five daily files are kept.
-The first entry on each launch includes the application name and version.
-Before each batch, the app logs all validated settings, including the
-special character set and dark mode. Generated passwords, passwords
-entered for checking and clipboard contents are excluded. Error reports
-include the current settings, including unsaved edits, once the app has
-loaded its preferences.
+For a manually built Flatpak, configure Flathub for the GNOME runtime, then run `flatpak install --user ./Stingray-Generate-Password-Linux-x86_64.flatpak`. Launch it with `flatpak run io.github.GregFinzer.StingrayGeneratePassword`.
 
-Reports also include the build target, Rust compiler version, Git commit
-when available, detected installation type, OS and kernel, OS and process
-architectures, available processors and memory, app memory usage, WebView
-version, and whether the error was fatal and occurred on the UI thread.
-Release reports include the source file, line, column and a stack trace
-without requiring `RUST_BACKTRACE`. For handled errors the location is
-where the app captured the failure. For caught panics it is the panic site.
-Optimizations and missing symbols can limit the detail in individual frames.
-Keep the PDB next to the Windows MSVC executable. Native macOS packaging
-saves a separate matching dSYM archive for debugging.
-On Linux, reports include the desktop environment and session type when
-available. Desktop reports include the active window, theme, screen
-resolution, scaling, language and time zone.
+Flatpak and PortableApps.com are optional manual packages; they are not built by the release pipeline. See [Manual Packaging and Store Submission](docs/Developer/Manual-Packaging.md) for instructions.
 
-When launched from RustRover, the app also writes logs to the console
-and offers **Help → Test Error Dialog**. This triggers a caught panic
-with the message `This is a test`. Choose **Show Details** to see the panic
-location and stack trace.
+## AI Notice
 
-An error dialog offers a Markdown preview, clipboard copy and local save.
-Review any description you enter before sharing it. The GitHub action
-opens a blank issue form without uploading the report.
+This is a vibe coded application in Rust.  These checks must pass before any pull request is merged.
 
-## Source layout
+* cargo fmt is used to format the code according to Rust standards.
+* All unit tests must pass.
+* Rust unit tests must cover at least 90% of lines outside the native UI entry point (`src/main.rs`) and test code.
+* cargo clippy is used to ensure code quality.  It must pass before a PR is merged.
+* CodeQL is used as a security audit.
+* cargo audit is used as a security audit for dependencies.
+* Gitleaks is used to ensure no secrets are checked in.
 
-- `src/options.rs`, `generator.rs` and `syllables.rs` implement the rules.
-- `src/dictionary.rs` indexes both lists and computes feasible word lengths.
-- `src/storage.rs` and `diagnostics.rs` handle preferences and local logs.
-- `src/main.rs` and `desktop.rs` connect the desktop window to the embedded
-  HTML, CSS and JavaScript in `ui/`. No Node build step is required.
+Dependabot is configured to run daily on the repository and weekly on GitHub actions dependencies.
+
+## View Log Files
+
+Choose **Help → View Log Files** and open `password-YYYYMMDD.log` in a text editor. The app keeps the five newest daily files. Logs can include generation settings. Review them before sharing.
+
+- **Windows** — `%LOCALAPPDATA%\StingrayGeneratePassword\Logs`
+- **Mac** — `~/Library/Application Support/StingrayGeneratePassword/Logs`
+- **Linux** — `$XDG_DATA_HOME/StingrayGeneratePassword/Logs`, normally `~/.local/share/StingrayGeneratePassword/Logs`
+- **Flatpak** — `~/.var/app/io.github.GregFinzer.StingrayGeneratePassword/data/StingrayGeneratePassword/Logs`
+- **PortableApps** — `Data/Logs` under the portable app folder.
+
+## Settings Files
+
+On exit, the app saves the theme and valid generation settings in `settings.json`. Generated passwords and the password you check are excluded. **Reset settings** restores generation defaults and preserves the theme.
+
+- **Windows** — `%APPDATA%\StingrayGeneratePassword\settings.json`
+- **Mac** — `~/Library/Application Support/StingrayGeneratePassword/settings.json`
+- **Linux** — `$XDG_CONFIG_HOME/StingrayGeneratePassword/settings.json`, normally `~/.config/StingrayGeneratePassword/settings.json`
+- **Flatpak** — `~/.var/app/io.github.GregFinzer.StingrayGeneratePassword/config/StingrayGeneratePassword/settings.json`
+- **PortableApps** — `Data/settings.json` under the portable app folder.
+
+The default file uses inclusive minimum and maximum pairs. The legacy `dark` flag is retained for older releases. For compatibility, lowercase limits use separate keys.
+
+```json
+{
+  "theme": "Blue",
+  "dark": false,
+  "options": {
+    "style": "ReadableNonsense",
+    "length": [15, 20],
+    "numbers": [2, 2],
+    "specials": [1, 1],
+    "uppercase": [1, 1024],
+    "lowercase": 1,
+    "lowercase_max": 1024,
+    "words": [2, 3],
+    "symbols": "@!$%+/=~",
+    "number_position": "Random",
+    "special_position": "Random",
+    "count": 100
+  }
+}
+```
+
+## Development
+
+- [Architecture](docs/Developer/Architecture.md)
+- [Environment Setup](docs/Developer/Environment-Setup.md)
+- [Getting Started](docs/Developer/Getting-Started.md)
+- [Build, Test and Package](docs/Developer/Build-Test-And-Package.md)
+- [Manual Packaging and Store Submission](docs/Developer/Manual-Packaging.md)
+- [GitHub Actions Workflows](docs/Developer/GitHub-Actions-Workflows.md)
+- [License](LICENSE)
+- [**Full Documentation**](https://gregfinzer.github.io/Stingray-Generate-Password/)

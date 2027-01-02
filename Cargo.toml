@@ -1,12 +1,13 @@
 [package]
 name = "stingray-generate-password"
-version = "1.0.0"
+version = "1.0.16"
 edition = "2024"
 repository = "https://github.com/GregFinzer/Stingray-Generate-Password"
+homepage = "https://gregfinzer.github.io/Stingray-Generate-Password/"
 license = "MIT"
 
 [dependencies]
-arboard = { version = "3", default-features = false }
+base64 = "0.23"
 chrono = "0.4"
 dirs = "6"
 flate2 = "1"
@@ -16,11 +17,14 @@ rand = "0.9"
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sysinfo = { version = "0.37", default-features = false, features = ["system"] }
-tao = "0.34"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+tao = "0.37.2"
 tempfile = "3"
 unicode_categories = "0.1"
 wry = "0.53"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+arboard = { version = "3", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
@@ -33,3 +37,10 @@ strip = "none"
 
 [profile.release.package.stingray-generate-password]
 debug = "line-tables-only"
+
+[lints.clippy]
+cognitive_complexity = "warn"
+too_many_arguments = "warn"
+too_many_lines = "warn"
+excessive_nesting = "warn"
+type_complexity = "warn"

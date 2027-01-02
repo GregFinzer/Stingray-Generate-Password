@@ -138,16 +138,12 @@ impl<'a> Generator<'a> {
                 .reserve(Limits(total, total), self.options.lowercase)
                 .pick();
             let mut letters = Vec::with_capacity(total);
-            for index in 0..total {
-                let letter = rand::rng().random_range(b'a'..=b'z') as char;
-                letters.push(if index < count {
-                    letter.to_ascii_uppercase()
-                } else {
-                    letter
-                });
+            for _ in 0..total {
+                letters.push(rand::rng().random_range(b'a'..=b'z'));
             }
+            letters[..count].make_ascii_uppercase();
             letters.shuffle(&mut rand::rng());
-            return letters.into_iter().collect();
+            return letters.into_iter().map(char::from).collect();
         }
         let mut letters = String::with_capacity(total);
         for remaining in (0..words).rev() {
@@ -224,15 +220,18 @@ impl Gaps {
 impl Generator<'_> {
     /// # Errors
     /// Returns the first rule the candidate fails.
-    pub fn check(&self, password: &str) -> Result<(), &'static str> {
+    pub fn check(&self, candidate: &str) -> Result<(), &'static str> {
         let options = self.options;
-        let length = password.encode_utf16().count();
+        let length = candidate.encode_utf16().count();
         if !options.length.contains(length) {
             return Err("Password length is outside the selected range.");
         }
-        let letters: String = password.chars().filter(char::is_ascii_alphabetic).collect();
+        let letters: String = candidate
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .collect();
         let upper = letters.bytes().filter(u8::is_ascii_uppercase).count();
-        let numbers = password.bytes().filter(u8::is_ascii_digit).count();
+        let numbers = candidate.bytes().filter(u8::is_ascii_digit).count();
         if !options.numbers.contains(numbers) {
             return Err("Number count is outside the selected range.");
         }
@@ -251,14 +250,14 @@ impl Generator<'_> {
         if letters.len() - upper > options.lowercase.1 {
             return Err("Too many lowercase letters.");
         }
-        self.check_positions(password, &letters)?;
+        self.check_positions(candidate, &letters)?;
         self.check_words(&letters, upper)
     }
 
-    fn check_positions(&self, password: &str, letters: &str) -> Result<(), &'static str> {
+    fn check_positions(&self, candidate: &str, letters: &str) -> Result<(), &'static str> {
         let gaps = Gaps::new(letters, self.options.style);
         let mut gap = 0;
-        for c in password.chars() {
+        for c in candidate.chars() {
             if c.is_ascii_alphabetic() {
                 gap += 1;
                 continue;

@@ -27,31 +27,65 @@ mkdir -p "$out"
 work=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
+download_verified() {
+    local url=$1 destination=$2 checksum=$3 file=$2
+    if [[ ! -f "$destination" ]]; then
+        mkdir -p "$(dirname "$destination")"
+        file="$work/download"
+        curl -fsSL "$url" -o "$file"
+    fi
+    echo "$checksum  $file" | sha256sum --check
+    if [[ "$file" != "$destination" ]]; then
+        mv "$file" "$destination"
+    fi
+}
+
+prepare_nfpm() {
+    local host checksum archive
+    case "$(uname -m)" in
+        x86_64) host=x86_64; checksum=22aa6d3bc2ec239d62d3d190bcb036a47f2b24e0c3c6edfccebb6a55fbb2078e ;;
+        aarch64) host=arm64; checksum=f20852f79109c8a77cb19150d26fc5c5a0d3bbde33bf46a76341e434ea411225 ;;
+        *) echo "Unsupported nFPM host architecture" >&2; return 1 ;;
+    esac
+    archive="target/nfpm_2.41.3_Linux_$host.tar.gz"
+    download_verified "https://github.com/goreleaser/nfpm/releases/download/v2.41.3/${archive##*/}" "$archive" "$checksum"
+    tar -xzf "$archive" -C "$work" nfpm
+}
+
+package_linux_native() {
+    local package_arch=${cpu/x86_64/amd64} format suffix
+    if [[ ! -x "$work/nfpm" ]]; then
+        prepare_nfpm
+    fi
+    sed -e "s/@ARCH@/$package_arch/g" -e "s/@VERSION@/$version/g" -e "s|@BINARY@|$release/$binary|g" \
+        packaging/nfpm.yaml > "$stage/nfpm.yaml"
+    for format in deb rpm archlinux; do
+        suffix=${format/archlinux/pkg.tar.zst}
+        "$work/nfpm" package -f "$stage/nfpm.yaml" -p "$format" -t "${package%.AppImage}.$suffix"
+    done
+    mv "${package%.AppImage}".{deb,rpm,pkg.tar.zst} "$out/"
+}
+
 package_linux() {
     local app="$stage/AppDir" runtime="target/appimage/runtime-$arch" checksum
     case "$arch" in
         x86_64) checksum=617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46 ;;
         aarch64) checksum=9a72a744d221576c9347ec074243acc5c3c7568896b12714e0e82e9f0bf47900 ;;
     esac
-    if [[ ! -f "$runtime" ]]; then
-        mkdir -p target/appimage
-        curl -fsSL "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$arch" -o "$stage/runtime"
-        echo "$checksum  $stage/runtime" | sha256sum --check
-        mv "$stage/runtime" "$runtime"
-    else
-        echo "$checksum  $runtime" | sha256sum --check
-    fi
+    download_verified "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$arch" "$runtime" "$checksum"
 
     mkdir "$app"
     cp "$release/$binary" "$app/"
-    cp "packaging/$binary.desktop" "$app/"
-    cp assets/Icon.png "$app/$binary.png"
-    ln -s "$binary.png" "$app/.DirIcon"
+    local app_id=io.github.GregFinzer.StingrayGeneratePassword.Native
+    sed "s/io.github.GregFinzer.StingrayGeneratePassword.Installed/$app_id/g" "packaging/$binary.desktop" > "$app/$app_id.desktop"
+    cp assets/Icon.png "$app/$app_id.png"
+    ln -s "$app_id.png" "$app/.DirIcon"
     ln -s "$binary" "$app/AppRun"
     mksquashfs "$app" "$package" -offset "$(stat -c %s "$runtime")" \
         -comp zstd -noappend -all-root -no-progress
     dd if="$runtime" of="$package" conv=notrunc status=none
     chmod +x "$package"
+    package_linux_native
 }
 
 package_windows() {
@@ -61,6 +95,13 @@ package_windows() {
         local pdb="${binary//-/_}.pdb"
         cp "$release/$pdb" "$stage/$pdb"
         files+=("$pdb")
+        if [[ ${RUNNER_OS:-} == Windows || $OSTYPE == msys* ]]; then
+            local installer="${package%.zip}-Installer.exe"
+            ISCC.exe "-DAppVersion=$version" "-DCpu=$cpu" "-DArchitecture=${cpu/x86_64/x64os}" \
+                "-DStage=$(cygpath -aw "$stage")" "-O$(cygpath -aw "$stage")" packaging/windows.iss
+            test -s "$installer"
+            mv "$installer" "$out/"
+        fi
     fi
     if [[ "$platform" == pc-windows-gnullvm ]]; then
         local loader="" candidate
@@ -119,12 +160,7 @@ for target in "$@"; do
     package="$stage/Stingray-Generate-Password-$os-$cpu.$extension"
     release="target/$triple/release"
     echo "Building $triple"
-    if [[ "$os" == Mac && $(uname -s) == Darwin ]]; then
-        CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO=packed cargo build --locked --release --target "$triple" --target-dir target
-        ditto -c -k --keepParent "$release/$binary.dSYM" "$out/Stingray-Generate-Password-Mac-$cpu.dSYM.zip"
-    else
-        cargo build --locked --release --target "$triple" --target-dir target
-    fi
+    cargo build --locked --release --target "$triple" --target-dir target
     "package_${target%-*}"
     mv "$package" "$out/"
     echo "Created $out/${package##*/}"

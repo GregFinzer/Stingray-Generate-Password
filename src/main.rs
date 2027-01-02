@@ -5,6 +5,8 @@ mod diagnostics;
 mod dictionary;
 mod failure;
 mod generator;
+#[cfg(target_os = "linux")]
+mod linux_identity;
 mod options;
 mod storage;
 mod syllables;
@@ -57,7 +59,11 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
     #[cfg(target_os = "linux")]
     {
         use gtk::prelude::*;
-        use tao::platform::unix::{EventLoopWindowTargetExtUnix, WindowExtUnix};
+        use tao::platform::unix::WindowExtUnix;
+
+        if let Some(icon) = window.gtk_window().icon() {
+            gtk::Window::set_default_icon(&icon);
+        }
 
         if let Some(screen) = WidgetExt::screen(window.gtk_window()) {
             let provider = gtk::CssProvider::new();
@@ -69,14 +75,6 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
                 &provider,
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
-        }
-
-        // Tao 0.34 puts an event box above the Wayland header, blocking its buttons.
-        if events.is_wayland()
-            && let Some(titlebar) = window.gtk_window().titlebar()
-            && let Some(wrapper) = titlebar.downcast_ref::<gtk::EventBox>()
-        {
-            wrapper.set_above_child(false);
         }
     }
     if let Some(monitor) = window.current_monitor() {
@@ -92,6 +90,8 @@ fn window(events: &EventLoop<Message>) -> Result<Window, Failure> {
 }
 
 fn application_html(rust_rover: bool) -> String {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
     let test_menu = if rust_rover {
         r#"<button data-action="TestErrorDialog">⚠　Test Error Dialog</button>"#
     } else {
@@ -101,6 +101,10 @@ fn application_html(rust_rover: bool) -> String {
         .replace("<!--RUSTROVER-->", test_menu)
         .replace("/*CSS*/", include_str!("../ui/theme.css"))
         .replace("/*JS*/", include_str!("../ui/app.js"))
+        .replace(
+            "{{LOGO}}",
+            &STANDARD.encode(include_bytes!("../assets/Icon.png")),
+        )
 }
 
 fn webview(
@@ -172,6 +176,7 @@ fn create_desktop(
         view,
         window,
         proxy: events.create_proxy(),
+        #[cfg(not(target_os = "linux"))]
         clipboard: None,
     };
     Ok(Desktop::new(
@@ -202,7 +207,25 @@ fn dispatch(desktop: &mut Desktop<desktop::Native>, event: Event<Message>, flow:
 }
 
 fn run(diagnostics: Diagnostics) -> Result<(), String> {
-    let events = tao::event_loop::EventLoopBuilder::with_user_event().build();
+    #[cfg(target_os = "linux")]
+    let diagnostics = {
+        let mut diagnostics = diagnostics;
+        if linux_identity::prepare().is_err() {
+            diagnostics.record("Could not register Linux desktop icon");
+        }
+        diagnostics
+    };
+    let events = {
+        let mut builder = tao::event_loop::EventLoopBuilder::with_user_event();
+        #[cfg(target_os = "linux")]
+        {
+            use tao::platform::unix::EventLoopBuilderExtUnix;
+            let app_id = linux_identity::application_id();
+            gtk::glib::set_prgname(Some(app_id));
+            builder.with_app_id(app_id);
+        }
+        builder.build()
+    };
     let mut desktop = create_desktop(&events, diagnostics)?;
     events.run(move |event, _, flow| dispatch(&mut desktop, event, flow))
 }

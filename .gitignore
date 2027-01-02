@@ -25,3 +25,9 @@ rustc-ice-*.txt
 
 # Release packages
 /artifacts/
+
+# Python documentation hooks
+__pycache__/
+
+# Image-generation working files
+/generated_images/

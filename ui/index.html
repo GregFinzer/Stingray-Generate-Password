@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Stingray Generate Password</title>
 <style>/*CSS*/</style>
 </head>
@@ -25,7 +25,7 @@
     <path fill-rule="evenodd" d="M3,10 L3,7 A7,7 0 0 1 17,7 L17,10 H20 V25 H0 V10 Z M6,10 H14 V7 A4,4 0 0 0 6,7 Z M9,15 H11 V20 H9 Z"/>
   </svg>
   <h1>Stingray Generate Password</h1>
-  <label><input type="checkbox" role="switch" id="dark">Dark mode</label>
+  <label for="theme">Theme <select id="theme"><option>Blue</option><option>Dark</option><option>Silver</option></select></label>
   <button id="reset" data-action="Reset">Reset settings</button>
 </header>
 <main>
@@ -73,8 +73,13 @@
 <dialog id="about">
   <h1>Stingray Generate Password</h1>
   <p id="version"></p>
-  <button class="link" data-open="License">License</button>
-  <button class="link" data-open="Website">Website</button>
+  <div class="about-links">
+    <img src="data:image/png;base64,{{LOGO}}" width="112" height="112" alt="">
+    <div>
+      <button class="link" data-open="License">License</button>
+      <button class="link" data-open="Website">Website</button>
+    </div>
+  </div>
   <button class="ok">OK</button>
 </dialog>
 <dialog id="error">

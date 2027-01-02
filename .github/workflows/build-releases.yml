@@ -1,11 +1,21 @@
 name: Build releases
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   package:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_sha == github.sha)
     strategy:
       fail-fast: false
       matrix:
@@ -20,24 +30,59 @@ jobs:
             target: windows-arm64
             extra: aarch64-pc-windows-msvc
           - runner: macos-latest
-            target: mac-x86_64
-            extra: x86_64-apple-darwin
-          - runner: macos-latest
-            target: mac-arm64
-            extra: aarch64-apple-darwin
+            target: mac-x86_64 mac-arm64
+            extra: x86_64-apple-darwin aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev squashfs-tools
+          sudo apt-get install -y libdbus-1-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev squashfs-tools
       - if: matrix.extra
         run: rustup target add ${{ matrix.extra }}
+      - name: Prepare Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $inno = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (!(Test-Path "$inno\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+          $inno >> $env:GITHUB_PATH
       - shell: bash
         run: bash packaging/build-releases.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: Stingray-Generate-Password-${{ matrix.target }}
-          path: artifacts/*
+          path: |
+            artifacts/*.AppImage
+            artifacts/*.deb
+            artifacts/*.rpm
+            artifacts/*.pkg.tar.zst
+            artifacts/*-x86_64.zip
+            artifacts/*-arm64.zip
+            artifacts/*-Windows-*-Installer.exe
           if-no-files-found: error
+
+  release:
+    needs: package
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Stingray-Generate-Password-*
+          path: artifacts
+          merge-multiple: true
+      - run: bash scripts/release.sh
+        env:
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}

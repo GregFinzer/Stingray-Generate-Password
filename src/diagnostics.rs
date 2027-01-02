@@ -65,7 +65,9 @@ fn linux_session() -> String {
 }
 
 fn memory_usage() -> (String, String) {
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return (UNKNOWN.into(), UNKNOWN.into());
+    };
     system.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
     let pid = Pid::from_u32(std::process::id());
     system.refresh_processes_specifics(
@@ -94,7 +96,9 @@ fn is_rust_rover(name: &str) -> bool {
 
 fn launched_by_rust_rover() -> bool {
     let refresh = RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing());
-    let system = System::new_with_specifics(refresh);
+    let Ok(system) = System::new_with_specifics(refresh) else {
+        return false;
+    };
     let mut pid = Pid::from_u32(std::process::id());
     let mut visited = HashSet::new();
     while visited.insert(pid) {
@@ -235,11 +239,41 @@ impl Diagnostics {
             }
             ReportContext::Desktop(settings) => (
                 false,
-                if settings.dark { "Dark" } else { "Light" },
+                settings.theme.name(),
                 format!("~~~json\n{:#}\n~~~", serde_json::json!(settings)),
             ),
         };
         let uptime = self.start.elapsed();
+        self.record(operation);
+        let environment = Self::environment(uptime, theme);
+        let execution = self.execution(operation, failure, fatal);
+        let activity = self
+            .events
+            .iter()
+            .skip(self.events.len().saturating_sub(MAX_ACTIVITIES));
+        let activity = activity.cloned().collect::<Vec<_>>().join("\n");
+        let logs = self.events.make_contiguous().join("\n");
+        format!(
+            "{environment}
+
+{execution}
+
+## Current Settings
+{settings}
+
+## Recent Application Activity (UTC)
+~~~text
+{activity}
+~~~
+
+## Recent Application Logs (UTC)
+~~~text
+{logs}
+~~~"
+        )
+    }
+
+    fn execution(&self, operation: &str, failure: &Failure, fatal: bool) -> String {
         let thread = failure.thread;
         let Failure {
             message,
@@ -252,16 +286,38 @@ impl Diagnostics {
         let time = Utc::now();
         let id = rand::random::<u64>();
         let is_ui = thread == self.ui_thread;
-        self.record(operation);
+        format!(
+            "## Execution Context
+~~~text
+Timestamp UTC: {time}
+Correlation ID: {id:016x}
+Current Operation: {operation}
+Thread: {thread:?}
+Is UI Thread: {is_ui}
+Fatal Error: {fatal}
+Failure: {message}
+Source File: {file}
+Line Number: {line}
+Column Number: {column}
+~~~
+
+## Stack Trace
+~~~text
+{stack}
+~~~"
+        )
+    }
+
+    fn environment(uptime: std::time::Duration, theme: &str) -> String {
         let version = env!("CARGO_PKG_VERSION");
-        let os = System::long_os_version().unwrap_or_else(|| env::consts::OS.into());
+        let os = System::long_os_version().unwrap_or_else(|_| env::consts::OS.into());
         let arch = env::consts::ARCH;
         let backend = wry::webview_version().unwrap_or_else(|_| UNKNOWN.into());
         let commit = option_env!("GIT_SHA").unwrap_or(UNKNOWN);
         let compiler = option_env!("RUST_VERSION").unwrap_or(UNKNOWN);
         let target = env!("BUILD_TARGET");
         let installation = installation();
-        let kernel = System::kernel_version().unwrap_or_else(|| UNKNOWN.into());
+        let kernel = System::kernel_version().unwrap_or_else(|_| UNKNOWN.into());
         let session = linux_session();
         let os_arch = System::cpu_arch();
         let processors =
@@ -272,12 +328,6 @@ impl Diagnostics {
         } else {
             "Release"
         };
-        let activity = self
-            .events
-            .iter()
-            .skip(self.events.len().saturating_sub(MAX_ACTIVITIES));
-        let activity = activity.cloned().collect::<Vec<_>>().join("\n");
-        let logs = self.events.make_contiguous().join("\n");
         format!(
             "## Application Information
 ~~~text
@@ -303,38 +353,6 @@ Process Working Set (bytes): {resident}
 Theme: {theme}
 Windowing Backend: Tao / Wry
 WebView: {backend}
-~~~
-
-## Execution Context
-~~~text
-Timestamp UTC: {time}
-Correlation ID: {id:016x}
-Current Operation: {operation}
-Thread: {thread:?}
-Is UI Thread: {is_ui}
-Fatal Error: {fatal}
-Failure: {message}
-Source File: {file}
-Line Number: {line}
-Column Number: {column}
-~~~
-
-## Stack Trace
-~~~text
-{stack}
-~~~
-
-## Current Settings
-{settings}
-
-## Recent Application Activity (UTC)
-~~~text
-{activity}
-~~~
-
-## Recent Application Logs (UTC)
-~~~text
-{logs}
 ~~~"
         )
     }

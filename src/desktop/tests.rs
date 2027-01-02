@@ -114,7 +114,7 @@ fn Should_Keep_The_Selected_Theme_When_Resetting_Settings() -> io::Result<()> {
     // Act
     let ready_exit = app.handle(Message::Ready);
     let initial_theme = app.platform.theme;
-    app.handle(Message::Theme(true));
+    app.handle(Message::Theme(crate::storage::Theme::Dark));
     app.handle(Message::Reset);
     let exit = app.handle(Message::Exit);
 
@@ -124,7 +124,7 @@ fn Should_Keep_The_Selected_Theme_When_Resetting_Settings() -> io::Result<()> {
     assert_eq!(initial_theme, Some(WindowTheme::Light));
     assert_eq!(app.platform.theme, Some(WindowTheme::Dark));
     let expected = Preferences {
-        dark: true,
+        theme: crate::storage::Theme::Dark,
         ..Default::default()
     };
     assert_eq!(app.platform.updates[1]["preferences"], json!(expected));
@@ -386,14 +386,12 @@ fn Should_Open_Known_Links_And_Report_A_Missing_Log() {
         app.platform.updates[0]["operation"],
         "Opening external link or logs"
     );
-    let mut expected = [
-        "",
-        "/blob/main/LICENSE",
-        "#stingray-generate-password",
-        "/issues/new/choose",
-    ]
-    .map(|suffix| PathBuf::from(format!("{REPOSITORY}{suffix}")))
-    .to_vec();
+    let mut expected = vec![
+        PathBuf::from(REPOSITORY),
+        PathBuf::from(format!("{REPOSITORY}/blob/main/LICENSE")),
+        PathBuf::from("https://gregfinzer.github.io/Stingray-Generate-Password/"),
+        PathBuf::from(format!("{REPOSITORY}/issues/new/choose")),
+    ];
     expected.extend(storage::log_dir());
     assert_eq!(app.platform.opened, expected);
 }

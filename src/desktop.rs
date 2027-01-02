@@ -5,8 +5,9 @@ use crate::{
     failure::{Failure, catch_failure},
     generator::Generator,
     options::Options,
-    storage::{self, Preferences},
+    storage::{self, Preferences, Theme as AppTheme},
 };
+#[cfg(not(target_os = "linux"))]
 use arboard::Clipboard;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,7 +23,7 @@ use wry::WebView;
 pub(crate) enum Message {
     Ready,
     Edit(Options),
-    Theme(bool),
+    Theme(AppTheme),
     Reset,
     Generate,
     Check(String),
@@ -62,6 +63,7 @@ pub(crate) struct Native {
     pub view: WebView,
     pub window: Window,
     pub proxy: EventLoopProxy<Message>,
+    #[cfg(not(target_os = "linux"))]
     pub clipboard: Option<Clipboard>,
 }
 
@@ -89,12 +91,24 @@ impl Platform for Native {
     }
 
     fn copy(&mut self, text: &str) -> bool {
-        if self.clipboard.is_none() {
-            self.clipboard = Clipboard::new().ok();
+        #[cfg(target_os = "linux")]
+        {
+            gtk::gdk::Display::default()
+                .and_then(|display| gtk::Clipboard::default(&display))
+                .is_some_and(|clipboard| {
+                    clipboard.set_text(text);
+                    true
+                })
         }
-        self.clipboard
-            .as_mut()
-            .is_some_and(|clipboard| clipboard.set_text(text).is_ok())
+        #[cfg(not(target_os = "linux"))]
+        {
+            if self.clipboard.is_none() {
+                self.clipboard = Clipboard::new().ok();
+            }
+            self.clipboard
+                .as_mut()
+                .is_some_and(|clipboard| clipboard.set_text(text).is_ok())
+        }
     }
 
     fn report_path(&self) -> Option<PathBuf> {
@@ -159,7 +173,7 @@ impl<P: Platform> Desktop<P> {
     fn failure(&mut self, operation: &'static str, error: Failure) {
         let settings = Preferences {
             options: self.current.clone(),
-            dark: self.preferences.dark,
+            theme: self.preferences.theme,
         };
         let report = self
             .log
@@ -216,22 +230,15 @@ impl<P: Platform> Desktop<P> {
             Ready => self.ready(),
             Exit => return self.close(),
             Dismiss => return self.closing,
-            Theme(dark) => {
+            Theme(theme) => {
                 self.log.record("Theme changed");
-                self.preferences.dark = dark;
+                self.preferences.theme = theme;
             }
             Edit(options) => {
                 self.log.record("Settings edited");
                 self.current = options;
             }
-            Reset => {
-                self.log.record("Reset settings");
-                self.current = Options::default();
-                self.preferences.options = self.current.clone();
-                self.send(
-                    json!({"preferences":self.preferences,"status":"Default settings restored."}),
-                );
-            }
+            Reset => self.reset(),
             Generate => self.generate(),
             Generated(result) => self.finish(result),
             Check(candidate) => self.check(&candidate),
@@ -253,7 +260,7 @@ impl<P: Platform> Desktop<P> {
             Open(target) => self.open(target),
         }
         if update_theme {
-            let theme = if self.preferences.dark {
+            let theme = if self.preferences.theme == AppTheme::Dark {
                 WindowTheme::Dark
             } else {
                 WindowTheme::Light
@@ -261,6 +268,13 @@ impl<P: Platform> Desktop<P> {
             self.platform.set_theme(theme);
         }
         false
+    }
+
+    fn reset(&mut self) {
+        self.log.record("Reset settings");
+        self.current = Options::default();
+        self.preferences.options = self.current.clone();
+        self.send(json!({"preferences":self.preferences,"status":"Default settings restored."}));
     }
 
     fn generate(&mut self) {
@@ -356,7 +370,7 @@ impl<P: Platform> Desktop<P> {
         self.log.record("Opening external link or logs");
         let path = match target {
             Target::Website => Some(PathBuf::from(REPOSITORY)),
-            Target::Help => Some(format!("{REPOSITORY}#stingray-generate-password").into()),
+            Target::Help => Some(PathBuf::from(env!("CARGO_PKG_HOMEPAGE"))),
             Target::License => Some(format!("{REPOSITORY}/blob/main/LICENSE").into()),
             Target::Issues => Some(format!("{REPOSITORY}/issues/new/choose").into()),
             Target::Logs => storage::log_dir(),
