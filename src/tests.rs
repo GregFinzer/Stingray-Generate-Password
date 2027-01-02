@@ -18,6 +18,53 @@ fn assert_batch(generator: &Generator, output: &str, count: usize) {
     }
 }
 
+fn assert_generation_performance(style: Style) {
+    // Arrange
+    let options = Options {
+        count: 10_000,
+        style,
+        ..Options::default()
+    };
+    let dictionary = LazyLock::force(&DICTIONARY);
+
+    // Act
+    let start = std::time::Instant::now();
+    let generator = Generator::new(&options, dictionary).unwrap();
+    let output = generator.generate();
+    let elapsed = start.elapsed();
+
+    // Assert
+    println!(
+        "{style:?} generated {} passwords in {elapsed:?}",
+        options.count
+    );
+    assert_batch(&generator, &output, options.count);
+    assert!(
+        elapsed < std::time::Duration::from_secs(1),
+        "{style:?} took {elapsed:?} to generate 10,000 passwords"
+    );
+}
+
+#[test]
+fn Should_Generate_10000_AllWords_Passwords_In_Under_One_Second() {
+    assert_generation_performance(Style::AllWords);
+}
+
+#[test]
+fn Should_Generate_10000_PopularWords_Passwords_In_Under_One_Second() {
+    assert_generation_performance(Style::PopularWords);
+}
+
+#[test]
+fn Should_Generate_10000_ReadableNonsense_Passwords_In_Under_One_Second() {
+    assert_generation_performance(Style::ReadableNonsense);
+}
+
+#[test]
+fn Should_Generate_10000_Unreadable_Passwords_In_Under_One_Second() {
+    assert_generation_performance(Style::Unreadable);
+}
+
 /// Checks each combination of style, digit placement and symbol placement.
 #[test]
 fn Should_Generate_Valid_Passwords_For_All_Styles_And_Positions() {
