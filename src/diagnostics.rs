@@ -167,6 +167,11 @@ impl Diagnostics {
         self.rust_rover
     }
 
+    pub fn record_startup(&mut self) {
+        let version = env!("CARGO_PKG_VERSION");
+        self.write_event(&format!("Starting application {NAME} v{version}"), None);
+    }
+
     pub fn record_generation(&mut self, settings: &Preferences) {
         self.write_event("Generate passwords", Some(settings));
     }
@@ -175,7 +180,7 @@ impl Diagnostics {
         self.write_event(event, None);
     }
 
-    fn write_event(&mut self, event: &'static str, settings: Option<&Preferences>) {
+    fn write_event(&mut self, event: &str, settings: Option<&Preferences>) {
         let now = Utc::now();
         let mut line = format!("{} {event}", now.to_rfc3339());
         // Keep settings out of the activity and log excerpts in shared reports.

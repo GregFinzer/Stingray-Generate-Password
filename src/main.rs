@@ -28,7 +28,7 @@ const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
 fn main() {
     let mut diagnostics = Diagnostics::new();
-    diagnostics.record("Starting application");
+    diagnostics.record_startup();
     if let Err(report) = run(diagnostics) {
         MessageDialog::new()
             .set_title(NAME)

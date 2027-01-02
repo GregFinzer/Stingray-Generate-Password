@@ -113,7 +113,10 @@ fn Should_Filter_Invalid_Session_Values() {
 fn Should_Include_Activity_And_System_Context_In_Startup_Reports() {
     // Arrange
     let mut log = Diagnostics::for_test();
-    log.record("Starting application");
+    let dir = tempfile::tempdir().unwrap();
+    log.directory = Some(dir.path().to_owned());
+    log.record_startup();
+    let startup = fs::read_to_string(log.current_log().unwrap()).unwrap();
     let line = line!() + 1;
     let failure = Failure::new("Window unavailable");
 
@@ -121,9 +124,11 @@ fn Should_Include_Activity_And_System_Context_In_Startup_Reports() {
     let report = log.report("Creating window", &failure, ReportContext::FatalStartup);
 
     // Assert
+    let expected = format!("Starting application {NAME} v{}", env!("CARGO_PKG_VERSION"));
+    assert!(startup.trim_end().ends_with(&expected));
+    assert!(report.contains(&expected));
     assert_eq!(failure.line, line);
     for expected in [
-        "Starting application",
         "Current Operation: Creating window",
         concat!("Source File: ", file!()),
         "## Stack Trace",

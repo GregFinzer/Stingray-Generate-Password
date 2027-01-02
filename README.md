@@ -49,6 +49,19 @@ cargo test --workspace --release
 
 Run the form validation tests with Node.js 20 or later using `node --test --test-concurrency=2 ui/tests/*.test.js`.
 
+## Password generation performance
+
+Run the four word styles one at a time to see their individual timings.
+
+```sh
+cargo test --release Should_Generate_10000 -- --nocapture --test-threads=1
+```
+
+Each test requires 10,000 passwords in under one second with all other
+settings at their defaults. Timing includes generator setup and batch
+generation. The tests load the dictionary before timing and check every
+password afterward.
+
 ## Unit test coverage
 
 On Ubuntu, install the Linux build dependencies above, then run
@@ -107,6 +120,7 @@ The generated batch and check field are excluded from preferences.
 
 **Help → View Log Files** opens the local data directory's
 `StingrayGeneratePassword/Logs` folder. Up to five daily files are kept.
+The first entry on each launch includes the application name and version.
 Before each batch, the app logs all validated settings, including the
 special character set and dark mode. Generated passwords, passwords
 entered for checking and clipboard contents are excluded. Error reports
